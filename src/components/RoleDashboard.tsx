@@ -5,6 +5,16 @@ import { formatMoney, formatTime } from '../lib';
 import { sessionSubtotal } from '../store';
 import type { DashboardRole, MenuItem, Order, OrderLine, OrderStatus, Session, StaffAccount, StaffRole } from '../types';
 
+interface WaiterAlert {
+  id: string;
+  tableId: string;
+  message: string;
+  status: 'pending' | 'acknowledged';
+  requestedAt: number;
+  acknowledgedAt?: number;
+  acknowledgedBy?: string;
+}
+
 interface RoleDashboardProps {
   role: Exclude<DashboardRole, 'waiter'>;
   accountRole: DashboardRole;
@@ -13,6 +23,8 @@ interface RoleDashboardProps {
   tickets: Order[];
   staff: StaffAccount[];
   customerSessions: Session[];
+  waiterAlerts: WaiterAlert[];
+  onAcknowledgeWaiterAlert: (alertId: string) => void;
   customerOrderError: string;
   menuItems: MenuItem[];
   onSaveMenuItem: (details: Partial<MenuItem> & { id?: string }) => Promise<string | null>;
@@ -51,6 +63,8 @@ export function RoleDashboard({
   tickets,
   staff,
   customerSessions,
+  waiterAlerts,
+  onAcknowledgeWaiterAlert,
   customerOrderError,
   menuItems,
   onSaveMenuItem,
@@ -211,6 +225,14 @@ export function RoleDashboard({
 
       {role === 'admin' ? (
         <>
+          {waiterAlerts.some((alert) => alert.status === 'pending') ? (
+            <section className="role-section waiter-call-panel">
+              <SectionHeading title="Waiter calls" />
+              <div className="waiter-alert-list">{waiterAlerts.filter((alert) => alert.status === 'pending').map((alert) => (
+                <article className="waiter-alert-card" key={alert.id}><div><span className="eyebrow">Table {alert.tableId}</span><h3>{alert.message}</h3><small>{formatTime(alert.requestedAt)}</small></div><button type="button" className="btn btn-primary" onClick={() => onAcknowledgeWaiterAlert(alert.id)}>Acknowledge</button></article>
+              ))}</div>
+            </section>
+          ) : null}
           <div className="stat-grid">
             <Stat label="Active tables" value={`${dineInSessions.length}`} detail="Across the dining floor" />
             <Stat label="Kitchen orders" value={`${openOrders.length}`} detail="Orders in active sessions" />
@@ -318,6 +340,9 @@ export function RoleDashboard({
 
       {role === 'cashier' ? (
         <>
+          {waiterAlerts.some((alert) => alert.status === 'pending') ? (
+            <section className="role-section waiter-call-panel"><SectionHeading title="Waiter calls" /><div className="waiter-alert-list">{waiterAlerts.filter((alert) => alert.status === 'pending').map((alert) => <article className="waiter-alert-card" key={alert.id}><div><span className="eyebrow">Table {alert.tableId}</span><h3>{alert.message}</h3><small>{formatTime(alert.requestedAt)}</small></div><button type="button" className="btn btn-primary" onClick={() => onAcknowledgeWaiterAlert(alert.id)}>Acknowledge</button></article>)}</div></section>
+          ) : null}
           <CustomerOrderOperations
             role="cashier"
             sessions={customerSessions}

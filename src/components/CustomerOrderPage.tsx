@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, MENU, RESTAURANT } from '../data';
+import { CATEGORIES, MENU } from '../data';
 import { formatMoney, formatTime } from '../lib';
 import type { OrderLine, Session } from '../types';
 
@@ -31,10 +31,11 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
   const [note, setNote] = useState('');
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number] | 'All'>('All');
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number] | 'All' | 'Hot Deals'>('Hot Deals');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [waiterCalling, setWaiterCalling] = useState(false);
 
   const isDineIn = /^T(?:[1-9]|10)$/.test(tableId);
   const basketLines: OrderLine[] = useMemo(() => MENU.flatMap((item) => {
@@ -45,9 +46,13 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
   const basketCount = basketLines.reduce((sum, line) => sum + line.qty, 0);
   const visibleMenu = MENU.filter((item) => {
     const matchesQuery = `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase());
-    const matchesCategory = category === 'All' || item.category === category;
-    return matchesQuery && matchesCategory;
-  });
+    const matchesCategory = category === 'All'
+      || category === 'Hot Deals'
+      || item.category === category;
+    const matchesDeal = category !== 'Hot Deals'
+      || ['fajita-pizza', 'tikka-pizza', 'sicilian', 'crown-crust', 'double-decker', 'zinger'].includes(item.id);
+    return matchesQuery && matchesCategory && matchesDeal;
+  }).slice(0, category === 'Hot Deals' ? 8 : undefined);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -159,24 +164,47 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
     }
   };
 
+  const callWaiter = async () => {
+    if (!isDineIn) return;
+    setWaiterCalling(true);
+    setError('');
+    try {
+      await customerRequest<{ alert: { id: string }; repeated: boolean }>('/api/customer/call-waiter', {
+        method: 'POST',
+        body: JSON.stringify({ tableId }),
+      });
+      setError('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not call a waiter.');
+    } finally {
+      window.setTimeout(() => setWaiterCalling(false), 1400);
+    }
+  };
+
   const trackingLink = token ? `${window.location.origin}${window.location.pathname}${window.location.search}#token=${token}` : '';
 
   return (
     <div className="customer-order-page">
-      <header className="customer-order-header">
-        <div className="brand-mark" aria-hidden="true">GH</div>
-        <div><strong>{RESTAURANT.name}</strong><small>{isDineIn ? `Dine-in · Table ${tableId}` : 'Delivery ordering'}</small></div>
-        {basketCount > 0 ? <span className="customer-basket-count" aria-label={`${basketCount} items in basket`}><span>{basketCount}</span> <small>items</small></span> : null}
+      <header className="customer-order-header reference-header">
+        <button type="button" className="reference-location" onClick={() => document.getElementById('customer-menu-search')?.focus()}>
+          <span className="reference-pin" aria-hidden="true">⌖</span>
+          <span><small>{isDineIn ? 'Dining at' : 'Delivering to'}</small><strong>{isDineIn ? `Table ${tableId}` : 'Your address'}</strong></span>
+        </button>
+        <div className="reference-brand"><strong>GILLANI</strong><small>Fast Food</small></div>
+        {isDineIn ? <button type="button" className="reference-waiter" aria-label="Call a waiter" title="Call a waiter" disabled={waiterCalling} onClick={() => void callWaiter()}><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M18 16H6l1.2-1.6V10a4.8 4.8 0 0 1 3.8-4.7V4a1 1 0 0 1 2 0v1.3A4.8 4.8 0 0 1 16.8 10v4.4L18 16Zm-7.2 3h2.4a1.2 1.2 0 0 1-2.4 0Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button> : null}
+        <button type="button" className="reference-cart" aria-label={`${basketCount} items in cart`} onClick={() => document.querySelector('.customer-order-checkout')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          <span>Cart</span><strong>{basketCount}</strong>
+        </button>
       </header>
 
-      <section className="customer-order-hero">
-        <img src="/menu/zinger.jpg" alt="Gillani restaurant signature dish" />
-        <div className="customer-order-shade" />
-        <div className="customer-order-hero-copy">
-          <span className="customer-open-badge"><i /> Open now</span>
-          <p>{session ? 'Your private order' : isDineIn ? `Dining at Table ${tableId}` : 'Gillani delivery'}</p>
-          <h1>{session ? 'Track your meal' : 'Freshly prepared for you'}</h1>
-          <small>{RESTAURANT.address} · Estimated preparation 30 min</small>
+      <section className="customer-deals-hero">
+        <img className="customer-deals-dish left" src="/menu/zinger.jpg" alt="" />
+        <img className="customer-deals-dish right" src="/menu/fajita-pizza.jpg" alt="" />
+        <div className="customer-deals-copy">
+          <span>LIMITED OFFERS</span>
+          <h1>Delicious Taste</h1>
+          <i />
+          <p>Taste of Culture of Desi Foods</p>
         </div>
       </section>
 
@@ -241,17 +269,16 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
 
       {(!token || (session && !session.payment)) ? (
         <section className="customer-menu-section">
-          <div className="customer-menu-toolbar">
-            <div><span className="eyebrow">GILLANI MENU</span><strong>{category === 'All' ? 'Popular choices' : category}</strong></div>
-            <label className="customer-search-box" htmlFor="customer-menu-search">
+          <div className="customer-menu-toolbar reference-toolbar">
+            <div className="customer-category-list" aria-label="Menu categories">
+              {(['Hot Deals', 'Pizza', 'BBQ', 'Burgers', 'Drinks', 'Desserts'] as const).map((entry) => (
+                <button type="button" key={entry} className={category === entry ? 'is-active' : ''} onClick={() => setCategory(entry)}>{entry}</button>
+              ))}
+            </div>
+            <label className="customer-search-box reference-search" htmlFor="customer-menu-search">
               <span aria-hidden="true">⌕</span>
-              <input id="customer-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes" />
+              <input id="customer-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter menu items..." />
             </label>
-          </div>
-          <div className="customer-category-list" aria-label="Menu categories">
-            {(['All', ...CATEGORIES] as const).map((entry) => (
-              <button type="button" key={entry} className={category === entry ? 'is-active' : ''} onClick={() => setCategory(entry)}>{entry}</button>
-            ))}
           </div>
           <div className="customer-menu-grid">
             {visibleMenu.map((item) => (
@@ -273,12 +300,20 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
                   event.currentTarget.style.setProperty('--ry', '0deg');
                 }}
               >
-                <div className="customer-menu-image-wrap"><img src={item.image} alt={item.name} loading="lazy" />{item.tag ? <span>{item.tag}</span> : null}</div>
-                <div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong></div>
-                <div className="customer-menu-stepper">
-                  <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.max(0, (current[item.id] ?? 0) - 1) }))}>−</button>
-                  <span>{basket[item.id] ?? 0}</span>
-                  <button type="button" aria-label={`Add one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.min(99, (current[item.id] ?? 0) + 1) }))}>+</button>
+                <div className="customer-menu-image-wrap"><img src={item.image} alt={item.name} loading="lazy" />{category === 'Hot Deals' ? <span className="customer-save-badge">Hot Deal</span> : item.tag ? <span>{item.tag}</span> : null}</div>
+                <div className="reference-card-info"><h3>{item.name}</h3><p>{item.desc}</p></div>
+                <div className="reference-card-foot">
+                  <div>
+                    {category === 'Hot Deals' ? <s>{formatMoney(Math.round(item.price * 1.2))}</s> : null}
+                    <strong>{formatMoney(item.price)}</strong>
+                  </div>
+                  {(basket[item.id] ?? 0) > 0 ? (
+                    <div className="reference-stepper">
+                      <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.max(0, (current[item.id] ?? 0) - 1) }))}>−</button>
+                      <span>{basket[item.id]}</span>
+                    </div>
+                  ) : null}
+                  <button type="button" className="reference-add" aria-label={`Add one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.min(99, (current[item.id] ?? 0) + 1) }))}>+</button>
                 </div>
               </article>
             ))}

@@ -46,6 +46,15 @@ database.exec(`
     paid_at INTEGER,
     created_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS waiter_alerts (
+    id TEXT PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    message TEXT NOT NULL DEFAULT 'Customer needs assistance',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'acknowledged')),
+    requested_at INTEGER NOT NULL,
+    acknowledged_at INTEGER,
+    acknowledged_by TEXT
+  );
   CREATE TABLE IF NOT EXISTS customer_orders (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES customer_sessions(id) ON DELETE CASCADE,
@@ -90,29 +99,6 @@ function categoryForMenuId(id) {
   return 'Drinks';
 }
 
-const seedDescriptions = {
-  zinger: 'Crunchy chicken fillet, crisp lettuce and creamy house mayo.',
-  'beef-cheese': 'Chargrilled beef, melted cheddar, pickles and Gillani sauce.',
-  'chicken-patty': 'Golden chicken patty with fresh salad and tangy chutney.',
-  'double-decker': 'Two crispy fillets, double cheese and jalapenos for big appetites.',
-  'fajita-pizza': 'Medium 9-inch pizza topped with fajita chicken, peppers and mozzarella.',
-  'tikka-pizza': 'Tandoori chicken chunks, onions and mint drizzle on a 9-inch crust.',
-  sicilian: 'Loaded Fajita chicken, peppers and melted cheese on our thick Sicilian crust.',
-  'crown-crust': 'Cheese-stuffed crown crust with smoked chicken and olives.',
-  seekh: 'Four charcoal-grilled chicken seekh kebabs with mint chutney.',
-  bihari: 'Tender charcoal Bihari beef boti with smoky spices and chutney.',
-  malai: 'Creamy mild malai tikka, hand-marinated and grilled over charcoal.',
-  'tikka-leg': 'Classic tandoori leg piece finished with lemon and fresh salad.',
-  'lime-soda': 'Fresh lime, sparkling soda and a touch of black salt.',
-  'mint-margarita': 'Chilled mint, lemon and crushed ice with a refreshing finish.',
-  'soft-drink': 'Chilled 400 ml bottle, choose Coke, Sprite or Fanta.',
-  'kashmiri-chai': 'Traditional pink chai with pistachio and a hint of salt.',
-  'lava-cake': 'Warm chocolate cake with a rich molten centre.',
-  'gulab-jamun': 'Two warm gulab jamun served in cardamom syrup.',
-  cheesecake: 'Creamy baked cheesecake with Nutella swirl and hazelnut crumb.',
-  falooda: 'Kulfi, falooda noodles, rose syrup and crushed nuts.',
-};
-
 const seedMenu = database.prepare('SELECT COUNT(*) AS count FROM menu_items').get();
 if (seedMenu.count === 0) {
   const seedCatalog = JSON.parse(readFileSync(join(ROOT, 'src', 'menuCatalog.json'), 'utf8'));
@@ -124,13 +110,8 @@ if (seedMenu.count === 0) {
     const now = Date.now();
     const category = categoryForMenuId(id);
     const emoji = category === 'Burgers' ? '🍔' : category === 'Pizza' ? '🍕' : category === 'BBQ' ? '🍢' : category === 'Drinks' ? '🥤' : '🍰';
-    insertMenu.run(id, item.name, category, item.price, seedDescriptions[id] ?? 'Freshly prepared by Gillani Hotel and Restaurant.', `/menu/${id}.jpg`, emoji, null, now, now);
+    insertMenu.run(id, item.name, category, item.price, 'Prepared fresh by Gillani Hotel and Restaurant.', `/menu/${id}.jpg`, emoji, null, now, now);
   }
-}
-
-const updateSeedDescription = database.prepare('UPDATE menu_items SET description = ?, updated_at = ? WHERE id = ? AND description = ?');
-for (const [id, description] of Object.entries(seedDescriptions)) {
-  updateSeedDescription.run(description, Date.now(), id, 'Prepared fresh by Gillani Hotel and Restaurant.');
 }
 
 const SESSION_COOKIE = 'royal_taste_session';
@@ -562,6 +543,63 @@ async function handleRequest(request, response) {
     if (token) database.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(token));
     clearSessionCookie(response);
     return sendJson(response, 200, { ok: true });
+  }
+
+  if (method === 'POST' && url.pathname === '/api/customer/call-waiter') {
+    try {
+      const input = await readJson(request);
+      const tableId = String(input.tableId ?? '').trim().toUpperCase();
+      if (!/^T(?:[1-9]|10)$/.test(tableId)) return sendJson(response, 400, { error: 'Choose a valid table.' });
+      const existing = database.prepare(`
+        SELECT id FROM waiter_alerts
+        WHERE table_id = ? AND status = 'pending'
+        ORDER BY requested_at DESC LIMIT 1
+      `).get(tableId);
+      if (existing) {
+        return sendJson(response, 200, { alert: database.prepare('SELECT * FROM waiter_alerts WHERE id = ?').get(existing.id), repeated: true });
+      }
+      const id = randomBytes(16).toString('hex');
+      const requestedAt = Date.now();
+      database.prepare(`
+        INSERT INTO waiter_alerts (id, table_id, message, status, requested_at)
+        VALUES (?, ?, 'Customer needs assistance', 'pending', ?)
+      `).run(id, tableId, requestedAt);
+      return sendJson(response, 201, { alert: database.prepare('SELECT * FROM waiter_alerts WHERE id = ?').get(id), repeated: false });
+    } catch (error) {
+      return sendJson(response, 400, { error: error.message });
+    }
+  }
+
+  if (method === 'GET' && url.pathname === '/api/staff/waiter-alerts') {
+    const user = getSessionUser(request);
+    if (!user) return sendJson(response, 401, { error: 'Sign in required.' });
+    if (!['admin', 'cashier', 'waiter'].includes(user.role)) return sendJson(response, 403, { error: 'Staff access required.' });
+    const alerts = database.prepare(`
+      SELECT id, table_id AS tableId, message, status, requested_at AS requestedAt,
+             acknowledged_at AS acknowledgedAt, acknowledged_by AS acknowledgedBy
+      FROM waiter_alerts
+      WHERE status = 'pending' OR acknowledged_at > ?
+      ORDER BY requested_at DESC LIMIT 100
+    `).all(Date.now() - 12 * 60 * 60 * 1000);
+    return sendJson(response, 200, { alerts });
+  }
+
+  const waiterAlertMatch = url.pathname.match(/^\/api\/staff\/waiter-alerts\/([a-f0-9]{32})\/acknowledge$/);
+  if (waiterAlertMatch && method === 'POST') {
+    const user = getSessionUser(request);
+    if (!user) return sendJson(response, 401, { error: 'Sign in required.' });
+    if (!['admin', 'cashier', 'waiter'].includes(user.role)) return sendJson(response, 403, { error: 'Staff access required.' });
+    const result = database.prepare(`
+      UPDATE waiter_alerts SET status = 'acknowledged', acknowledged_at = ?, acknowledged_by = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(Date.now(), user.name, waiterAlertMatch[1]);
+    if (!result.changes) return sendJson(response, 404, { error: 'Waiter alert not found or already acknowledged.' });
+    const alert = database.prepare(`
+      SELECT id, table_id AS tableId, message, status, requested_at AS requestedAt,
+             acknowledged_at AS acknowledgedAt, acknowledged_by AS acknowledgedBy
+      FROM waiter_alerts WHERE id = ?
+    `).get(waiterAlertMatch[1]);
+    return sendJson(response, 200, { alert });
   }
 
   if (method === 'POST' && url.pathname === '/api/customer/sessions') {

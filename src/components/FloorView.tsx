@@ -3,16 +3,26 @@ import { formatMoney, minutesSince } from '../lib';
 import { sessionSubtotal } from '../store';
 import type { Session } from '../types';
 
+interface WaiterAlert {
+  id: string;
+  tableId: string;
+  message: string;
+  status: 'pending' | 'acknowledged';
+  requestedAt: number;
+}
+
 interface FloorViewProps {
   active: Record<string, Session>;
   history: Session[];
   customerSessions: Session[];
+  waiterAlerts: WaiterAlert[];
+  onAcknowledgeWaiterAlert: (alertId: string) => void;
   now: number;
   onOpen: (tableId: string) => void;
   onShowTickets: () => void;
 }
 
-export function FloorView({ active, history, customerSessions, now, onOpen, onShowTickets }: FloorViewProps) {
+export function FloorView({ active, history, customerSessions, waiterAlerts, onAcknowledgeWaiterAlert, now, onOpen, onShowTickets }: FloorViewProps) {
   const occupiedCount = TABLES.filter((table) => active[table.id]).length;
   const openOrders = Object.values(active).reduce(
     (sum, session) => sum + session.orders.length,
@@ -42,6 +52,15 @@ export function FloorView({ active, history, customerSessions, now, onOpen, onSh
           </button>
         </div>
       </section>
+
+      {waiterAlerts.some((alert) => alert.status === 'pending') ? (
+        <section className="waiter-call-panel floor-waiter-calls" aria-label="Waiter calls">
+          <div className="section-heading"><h3>Waiter calls</h3></div>
+          <div className="waiter-alert-list">{waiterAlerts.filter((alert) => alert.status === 'pending').map((alert) => (
+            <article className="waiter-alert-card" key={alert.id}><div><span className="eyebrow">Table {alert.tableId}</span><h3>{alert.message}</h3><small>{minutesSince(alert.requestedAt, now)} min ago</small></div><button type="button" className="btn btn-primary" onClick={() => onAcknowledgeWaiterAlert(alert.id)}>Acknowledge</button></article>
+          ))}</div>
+        </section>
+      ) : null}
 
       <div className="stat-grid">
         <article className="stat-card">

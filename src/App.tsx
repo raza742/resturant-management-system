@@ -26,6 +26,16 @@ import type {
   View,
 } from './types';
 
+interface WaiterAlert {
+  id: string;
+  tableId: string;
+  message: string;
+  status: 'pending' | 'acknowledged';
+  requestedAt: number;
+  acknowledgedAt?: number;
+  acknowledgedBy?: string;
+}
+
 interface AuthUser {
   id: string;
   username: string;
@@ -51,6 +61,7 @@ export default function App() {
   const [accountName, setAccountName] = useState('');
   const [staff, setStaff] = useState<StaffAccount[]>([]);
   const [customerSessions, setCustomerSessions] = useState<Session[]>([]);
+  const [waiterAlerts, setWaiterAlerts] = useState<WaiterAlert[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [authLoading, setAuthLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
@@ -122,9 +133,15 @@ export default function App() {
     let active = true;
     const refreshCustomerSessions = async () => {
       try {
-        const result = await apiRequest<{ sessions: Session[] }>('/api/staff/customer-orders');
+        const sessionsResult = await apiRequest<{ sessions: Session[] }>('/api/staff/customer-orders');
+        let alerts: WaiterAlert[] = [];
+        if (['admin', 'cashier', 'waiter'].includes(accountRole)) {
+          const alertsResult = await apiRequest<{ alerts: WaiterAlert[] }>('/api/staff/waiter-alerts');
+          alerts = alertsResult.alerts;
+        }
         if (active) {
-          setCustomerSessions(result.sessions);
+          setCustomerSessions(sessionsResult.sessions);
+          setWaiterAlerts(alerts);
           setCustomerOrderError('');
         }
       } catch (error) {
@@ -371,6 +388,15 @@ export default function App() {
     }
   };
 
+  const acknowledgeWaiterAlert = async (alertId: string) => {
+    try {
+      const result = await apiRequest<{ alert: WaiterAlert }>(`/api/staff/waiter-alerts/${alertId}/acknowledge`, { method: 'POST' });
+      setWaiterAlerts((current) => current.map((alert) => alert.id === result.alert.id ? result.alert : alert));
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Could not acknowledge the waiter call.');
+    }
+  };
+
   const printTicket = (order: Order) => setPrintDoc({ kind: 'ticket', order });
   const printBill = (entry: Session) => {
     if (!entry.bill) return;
@@ -407,6 +433,8 @@ export default function App() {
               tickets={tickets.filter((ticket) => !ticket.closed).map((ticket) => ticket.order)}
               staff={staff}
               customerSessions={customerSessions}
+              waiterAlerts={waiterAlerts}
+              onAcknowledgeWaiterAlert={acknowledgeWaiterAlert}
               customerOrderError={customerOrderError}
               menuItems={menuItems}
               onSaveMenuItem={saveMenuItem}
@@ -456,6 +484,8 @@ export default function App() {
               active={state.active}
               history={state.history}
               customerSessions={customerSessions}
+              waiterAlerts={waiterAlerts}
+              onAcknowledgeWaiterAlert={acknowledgeWaiterAlert}
               now={now}
               onOpen={openTable}
               onShowTickets={() => setView('tickets')}
