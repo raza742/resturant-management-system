@@ -90,6 +90,29 @@ function categoryForMenuId(id) {
   return 'Drinks';
 }
 
+const seedDescriptions = {
+  zinger: 'Crunchy chicken fillet, crisp lettuce and creamy house mayo.',
+  'beef-cheese': 'Chargrilled beef, melted cheddar, pickles and Gillani sauce.',
+  'chicken-patty': 'Golden chicken patty with fresh salad and tangy chutney.',
+  'double-decker': 'Two crispy fillets, double cheese and jalapenos for big appetites.',
+  'fajita-pizza': 'Medium 9-inch pizza topped with fajita chicken, peppers and mozzarella.',
+  'tikka-pizza': 'Tandoori chicken chunks, onions and mint drizzle on a 9-inch crust.',
+  sicilian: 'Loaded Fajita chicken, peppers and melted cheese on our thick Sicilian crust.',
+  'crown-crust': 'Cheese-stuffed crown crust with smoked chicken and olives.',
+  seekh: 'Four charcoal-grilled chicken seekh kebabs with mint chutney.',
+  bihari: 'Tender charcoal Bihari beef boti with smoky spices and chutney.',
+  malai: 'Creamy mild malai tikka, hand-marinated and grilled over charcoal.',
+  'tikka-leg': 'Classic tandoori leg piece finished with lemon and fresh salad.',
+  'lime-soda': 'Fresh lime, sparkling soda and a touch of black salt.',
+  'mint-margarita': 'Chilled mint, lemon and crushed ice with a refreshing finish.',
+  'soft-drink': 'Chilled 400 ml bottle, choose Coke, Sprite or Fanta.',
+  'kashmiri-chai': 'Traditional pink chai with pistachio and a hint of salt.',
+  'lava-cake': 'Warm chocolate cake with a rich molten centre.',
+  'gulab-jamun': 'Two warm gulab jamun served in cardamom syrup.',
+  cheesecake: 'Creamy baked cheesecake with Nutella swirl and hazelnut crumb.',
+  falooda: 'Kulfi, falooda noodles, rose syrup and crushed nuts.',
+};
+
 const seedMenu = database.prepare('SELECT COUNT(*) AS count FROM menu_items').get();
 if (seedMenu.count === 0) {
   const seedCatalog = JSON.parse(readFileSync(join(ROOT, 'src', 'menuCatalog.json'), 'utf8'));
@@ -101,8 +124,13 @@ if (seedMenu.count === 0) {
     const now = Date.now();
     const category = categoryForMenuId(id);
     const emoji = category === 'Burgers' ? '🍔' : category === 'Pizza' ? '🍕' : category === 'BBQ' ? '🍢' : category === 'Drinks' ? '🥤' : '🍰';
-    insertMenu.run(id, item.name, category, item.price, 'Prepared fresh by Gillani Hotel and Restaurant.', `/menu/${id}.jpg`, emoji, null, now, now);
+    insertMenu.run(id, item.name, category, item.price, seedDescriptions[id] ?? 'Freshly prepared by Gillani Hotel and Restaurant.', `/menu/${id}.jpg`, emoji, null, now, now);
   }
+}
+
+const updateSeedDescription = database.prepare('UPDATE menu_items SET description = ?, updated_at = ? WHERE id = ? AND description = ?');
+for (const [id, description] of Object.entries(seedDescriptions)) {
+  updateSeedDescription.run(description, Date.now(), id, 'Prepared fresh by Gillani Hotel and Restaurant.');
 }
 
 const SESSION_COOKIE = 'royal_taste_session';
