@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MENU, RESTAURANT } from '../data';
+import { CATEGORIES, MENU, RESTAURANT } from '../data';
 import { formatMoney, formatTime } from '../lib';
 import type { OrderLine, Session } from '../types';
 
@@ -31,6 +31,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
   const [note, setNote] = useState('');
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number] | 'All'>('All');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -41,7 +42,12 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
     return qty ? [{ itemId: item.id, name: item.name, price: item.price, qty, note: '' }] : [];
   }), [basket]);
   const basketTotal = basketLines.reduce((sum, line) => sum + line.price * line.qty, 0);
-  const visibleMenu = MENU.filter((item) => `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase()));
+  const basketCount = basketLines.reduce((sum, line) => sum + line.qty, 0);
+  const visibleMenu = MENU.filter((item) => {
+    const matchesQuery = `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase());
+    const matchesCategory = category === 'All' || item.category === category;
+    return matchesQuery && matchesCategory;
+  });
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -159,13 +165,14 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
     <div className="customer-order-page">
       <header className="customer-order-header">
         <div className="brand-mark" aria-hidden="true">GH</div>
-        <div><strong>{RESTAURANT.name}</strong><small>{isDineIn ? `Table ${tableId}` : 'Online order'}</small></div>
+        <div><strong>{RESTAURANT.name}</strong><small>Live menu · {isDineIn ? `Table ${tableId}` : 'Online order'}</small></div>
+        {basketCount > 0 ? <span className="customer-basket-count" aria-label={`${basketCount} items in basket`}><span>{basketCount}</span> items</span> : null}
       </header>
 
       <section className="customer-order-intro">
         <p className="eyebrow">{session ? 'PRIVATE ORDER TRACKING' : 'ORDER DIRECT FROM THE KITCHEN'}</p>
-        <h1>{session ? 'Your order' : isDineIn ? `Order for table ${tableId}` : 'Order for delivery'}</h1>
-        <p>{session ? 'This private link shows only this order. Keep it to track updates and add another ticket.' : 'Choose your food and follow its kitchen progress from your phone.'}</p>
+        <h1>{session ? 'Your order' : isDineIn ? `What would you like, Table ${tableId}?` : 'Order for delivery'}</h1>
+        <p>{session ? 'Keep this private link open to track your kitchen tickets.' : 'Explore the menu and send your order straight to the kitchen.'}</p>
       </section>
 
       {session ? (
@@ -230,13 +237,21 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
       {(!token || (session && !session.payment)) ? (
         <section className="customer-menu-section">
           <div className="customer-menu-toolbar">
-            <label htmlFor="customer-menu-search">Menu</label>
-            <input id="customer-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes" />
+            <div><span className="eyebrow">GILLANI MENU</span><strong>Choose your favourites</strong></div>
+            <label className="customer-search-box" htmlFor="customer-menu-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="customer-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes" />
+            </label>
+          </div>
+          <div className="customer-category-list" aria-label="Menu categories">
+            {(['All', ...CATEGORIES] as const).map((entry) => (
+              <button type="button" key={entry} className={category === entry ? 'is-active' : ''} onClick={() => setCategory(entry)}>{entry}</button>
+            ))}
           </div>
           <div className="customer-menu-grid">
             {visibleMenu.map((item) => (
               <article className={`customer-menu-card ${(basket[item.id] ?? 0) > 0 ? 'is-selected' : ''}`} key={item.id}>
-                <img src={item.image} alt="" loading="lazy" />
+                <div className="customer-menu-image-wrap"><img src={item.image} alt={item.name} loading="lazy" />{item.tag ? <span>{item.tag}</span> : null}</div>
                 <div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong></div>
                 <div className="customer-menu-stepper">
                   <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.max(0, (current[item.id] ?? 0) - 1) }))}>−</button>
@@ -256,7 +271,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
             ) : null}
             {!session && isDineIn ? <label className="customer-name-field">Your name<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label> : null}
             {basketLines.length ? <label className="customer-name-field">Kitchen note (optional)<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} placeholder="Allergies or serving instructions" /></label> : null}
-            <div className="customer-order-total"><span>{session ? 'Add-on ticket subtotal' : 'Order subtotal'}</span><strong>{formatMoney(basketTotal)}</strong></div>
+            <div className="customer-order-total"><span>{basketCount > 0 ? `${basketCount} item${basketCount === 1 ? '' : 's'} · ${session ? 'Add-on total' : 'Order total'}` : 'Choose an item to begin'}</span><strong>{formatMoney(basketTotal)}</strong></div>
             {error ? <p className="customer-order-error" role="alert">{error}</p> : null}
             <button
               type="button"
