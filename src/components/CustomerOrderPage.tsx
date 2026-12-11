@@ -235,7 +235,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
           </div>
           <div className="customer-menu-grid">
             {visibleMenu.map((item) => (
-              <article className="customer-menu-card" key={item.id}>
+              <article className={`customer-menu-card ${(basket[item.id] ?? 0) > 0 ? 'is-selected' : ''}`} key={item.id}>
                 <img src={item.image} alt="" loading="lazy" />
                 <div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong></div>
                 <div className="customer-menu-stepper">
