@@ -60,7 +60,50 @@ database.exec(`
     name TEXT PRIMARY KEY,
     value INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS menu_items (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    image TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    tag TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
 `);
+
+const menuCategoryIds = {
+  Burgers: new Set(['zinger', 'beef-cheese', 'chicken-patty', 'double-decker']),
+  Pizza: new Set(['fajita-pizza', 'tikka-pizza', 'sicilian', 'crown-crust']),
+  BBQ: new Set(['seekh', 'bihari', 'malai', 'tikka-leg']),
+  Drinks: new Set(['lime-soda', 'mint-margarita', 'soft-drink', 'kashmiri-chai']),
+  Desserts: new Set(['lava-cake', 'gulab-jamun', 'cheesecake', 'falooda']),
+};
+
+function categoryForMenuId(id) {
+  for (const [category, ids] of Object.entries(menuCategoryIds)) {
+    if (ids.has(id)) return category;
+  }
+  return 'Drinks';
+}
+
+const seedMenu = database.prepare('SELECT COUNT(*) AS count FROM menu_items').get();
+if (seedMenu.count === 0) {
+  const seedCatalog = JSON.parse(readFileSync(join(ROOT, 'src', 'menuCatalog.json'), 'utf8'));
+  const insertMenu = database.prepare(`
+    INSERT INTO menu_items (id, name, category, price, description, image, emoji, tag, is_active, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+  `);
+  for (const [id, item] of Object.entries(seedCatalog)) {
+    const now = Date.now();
+    const category = categoryForMenuId(id);
+    const emoji = category === 'Burgers' ? '🍔' : category === 'Pizza' ? '🍕' : category === 'BBQ' ? '🍢' : category === 'Drinks' ? '🥤' : '🍰';
+    insertMenu.run(id, item.name, category, item.price, 'Prepared fresh by Gillani Hotel and Restaurant.', `/menu/${id}.jpg`, emoji, null, now, now);
+  }
+}
 
 const SESSION_COOKIE = 'royal_taste_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -87,7 +130,7 @@ function readJson(request) {
     let body = '';
     request.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 16_384) {
+      if (body.length > 2_097_152) {
         reject(new Error('Request is too large.'));
         request.destroy();
       }
@@ -167,7 +210,7 @@ function validateCustomerLines(lines) {
     throw new Error('Choose between 1 and 30 menu items.');
   }
   return lines.map((line) => {
-    const item = menuCatalog.get(line?.itemId);
+    const item = database.prepare('SELECT id, name, price FROM menu_items WHERE id = ? AND is_active = 1').get(line?.itemId);
     if (!item || !Number.isInteger(line.qty) || line.qty < 1 || line.qty > 99) {
       throw new Error('One or more order items are invalid.');
     }
@@ -356,6 +399,89 @@ async function handleRequest(request, response) {
 
   if (method === 'GET' && url.pathname === '/api/health') {
     return sendJson(response, 200, { ok: true });
+  }
+
+  if (method === 'GET' && url.pathname === '/api/menu') {
+    const items = database.prepare(`
+      SELECT id, name, category, price, description AS desc, image, emoji, tag
+      FROM menu_items WHERE is_active = 1 ORDER BY created_at, name
+    `).all();
+    return sendJson(response, 200, { items });
+  }
+
+  if (url.pathname === '/api/staff/menu' && ['GET', 'POST'].includes(method)) {
+    const user = getSessionUser(request);
+    if (!user) return sendJson(response, 401, { error: 'Sign in required.' });
+    if (user.role !== 'admin') return sendJson(response, 403, { error: 'Admin access required.' });
+    if (method === 'GET') {
+      const items = database.prepare(`
+        SELECT id, name, category, price, description AS desc, image, emoji, tag, is_active AS isActive, created_at AS createdAt, updated_at AS updatedAt
+        FROM menu_items ORDER BY created_at, name
+      `).all();
+      return sendJson(response, 200, { items });
+    }
+    try {
+      const input = await readJson(request);
+      const name = String(input.name ?? '').trim();
+      const category = String(input.category ?? '').trim();
+      const price = Number(input.price);
+      const description = String(input.description ?? input.desc ?? '').trim();
+      const image = String(input.image ?? '').trim();
+      if (name.length < 2 || name.length > 80) throw new Error('Item name must be 2–80 characters.');
+      if (!['Burgers', 'Pizza', 'BBQ', 'Drinks', 'Desserts'].includes(category)) throw new Error('Choose a valid category.');
+      if (!Number.isInteger(price) || price < 1 || price > 999999) throw new Error('Enter a valid price.');
+      if (description.length > 300) throw new Error('Description must be 300 characters or fewer.');
+      if (!image || image.length > 2_000_000) throw new Error('Add an image URL or upload an image.');
+      if (!/^([/]|https?:\/\/|data:image\/(png|jpeg|jpg|webp);base64,)/i.test(image)) throw new Error('Use an image URL or uploaded image.');
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'menu-item';
+      let id = slug;
+      let suffix = 2;
+      while (database.prepare('SELECT 1 FROM menu_items WHERE id = ?').get(id)) id = `${slug}-${suffix++}`;
+      const now = Date.now();
+      database.prepare(`
+        INSERT INTO menu_items (id, name, category, price, description, image, emoji, tag, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(id, name, category, price, description, image, String(input.emoji ?? '').slice(0, 8) || '🍽️', input.tag ? String(input.tag).trim().slice(0, 30) : null, now, now);
+      const item = database.prepare(`SELECT id, name, category, price, description AS desc, image, emoji, tag, is_active AS isActive FROM menu_items WHERE id = ?`).get(id);
+      return sendJson(response, 201, { item });
+    } catch (error) {
+      return sendJson(response, 400, { error: error.message });
+    }
+  }
+
+  const staffMenuItemMatch = url.pathname.match(/^\/api\/staff\/menu\/([a-z0-9-]+)$/);
+  if (staffMenuItemMatch && ['PATCH', 'DELETE'].includes(method)) {
+    const user = getSessionUser(request);
+    if (!user) return sendJson(response, 401, { error: 'Sign in required.' });
+    if (user.role !== 'admin') return sendJson(response, 403, { error: 'Admin access required.' });
+    const id = staffMenuItemMatch[1];
+    if (method === 'DELETE') {
+      const result = database.prepare('UPDATE menu_items SET is_active = 0, updated_at = ? WHERE id = ?').run(Date.now(), id);
+      if (!result.changes) return sendJson(response, 404, { error: 'Menu item not found.' });
+      return sendJson(response, 200, { ok: true });
+    }
+    try {
+      const input = await readJson(request);
+      const existing = database.prepare('SELECT * FROM menu_items WHERE id = ?').get(id);
+      if (!existing) return sendJson(response, 404, { error: 'Menu item not found.' });
+      const name = String(input.name ?? existing.name).trim();
+      const category = String(input.category ?? existing.category).trim();
+      const price = Number(input.price ?? existing.price);
+      const description = String(input.description ?? input.desc ?? existing.description).trim();
+      const image = String(input.image ?? existing.image).trim();
+      if (name.length < 2 || name.length > 80) throw new Error('Item name must be 2–80 characters.');
+      if (!['Burgers', 'Pizza', 'BBQ', 'Drinks', 'Desserts'].includes(category)) throw new Error('Choose a valid category.');
+      if (!Number.isInteger(price) || price < 1 || price > 999999) throw new Error('Enter a valid price.');
+      if (description.length > 300) throw new Error('Description must be 300 characters or fewer.');
+      if (!image || image.length > 2_000_000) throw new Error('Add an image URL or upload an image.');
+      database.prepare(`
+        UPDATE menu_items SET name=?, category=?, price=?, description=?, image=?, emoji=?, tag=?, is_active=?, updated_at=? WHERE id=?
+      `).run(name, category, price, description, image, String(input.emoji ?? existing.emoji).slice(0, 8), input.tag ? String(input.tag).trim().slice(0, 30) : null, input.isActive === false ? 0 : 1, Date.now(), id);
+      const item = database.prepare(`SELECT id, name, category, price, description AS desc, image, emoji, tag, is_active AS isActive FROM menu_items WHERE id = ?`).get(id);
+      return sendJson(response, 200, { item });
+    } catch (error) {
+      return sendJson(response, 400, { error: error.message });
+    }
   }
 
   if (method === 'GET' && url.pathname === '/api/auth/status') {

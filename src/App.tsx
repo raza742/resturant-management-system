@@ -12,7 +12,7 @@ import { OrderView } from './components/OrderView';
 import { PrintArea } from './components/PrintArea';
 import { RoleDashboard } from './components/RoleDashboard';
 import { TicketsView } from './components/TicketsView';
-import { TABLES } from './data';
+import { TABLES, setMenuCatalog } from './data';
 import { formatMoney } from './lib';
 import { cartSubtotal, loadState, reducer, saveState } from './store';
 import type {
@@ -51,6 +51,7 @@ export default function App() {
   const [accountName, setAccountName] = useState('');
   const [staff, setStaff] = useState<StaffAccount[]>([]);
   const [customerSessions, setCustomerSessions] = useState<Session[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [authLoading, setAuthLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [setupEnabled, setSetupEnabled] = useState(false);
@@ -71,6 +72,19 @@ export default function App() {
   useEffect(() => {
     saveState(state);
   }, [state]);
+
+  useEffect(() => {
+    const loadMenu = async () => {
+      try {
+        const result = await apiRequest<{ items: MenuItem[] }>('/api/menu');
+        setMenuCatalog(result.items);
+        setMenuItems(result.items);
+      } catch {
+        setMenuItems([]);
+      }
+    };
+    void loadMenu();
+  }, []);
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -247,6 +261,37 @@ export default function App() {
     }
   };
 
+  const saveMenuItem = async (details: Partial<MenuItem> & { id?: string }) => {
+    try {
+      const path = details.id ? `/api/staff/menu/${encodeURIComponent(details.id)}` : '/api/staff/menu';
+      const result = await apiRequest<{ item: MenuItem }>(path, {
+        method: details.id ? 'PATCH' : 'POST',
+        body: JSON.stringify(details),
+      });
+      const next = details.id
+        ? menuItems.map((item) => item.id === result.item.id ? result.item : item)
+        : [...menuItems, result.item];
+      setMenuCatalog(next);
+      setMenuItems(next);
+      setToast(details.id ? 'Menu item updated' : 'New menu item added');
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Could not save the menu item.';
+    }
+  };
+
+  const removeMenuItem = async (itemId: string) => {
+    try {
+      await apiRequest(`/api/staff/menu/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+      const next = menuItems.filter((item) => item.id !== itemId);
+      setMenuCatalog(next);
+      setMenuItems(next);
+      setToast('Menu item removed');
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Could not remove the menu item.');
+    }
+  };
+
   const createCustomerBill = async (sessionId: string) => {
     try {
       const result = await apiRequest<{ session: Session }>(`/api/staff/customer-orders/${sessionId}/bill`, {
@@ -363,6 +408,9 @@ export default function App() {
               staff={staff}
               customerSessions={customerSessions}
               customerOrderError={customerOrderError}
+              menuItems={menuItems}
+              onSaveMenuItem={saveMenuItem}
+              onRemoveMenuItem={removeMenuItem}
               now={now}
               onOpenWaiter={() => { if (accountRole === 'admin') { setRole('waiter'); navigate('floor'); } }}
               onShowTickets={() => { if (accountRole === 'admin') { setRole('waiter'); setView('tickets'); } }}

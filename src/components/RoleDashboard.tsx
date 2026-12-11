@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { MENU, TABLES } from '../data';
+import { CATEGORIES, MENU, TABLES } from '../data';
 import { formatMoney, formatTime } from '../lib';
 import { sessionSubtotal } from '../store';
-import type { DashboardRole, Order, OrderLine, OrderStatus, Session, StaffAccount, StaffRole } from '../types';
+import type { DashboardRole, MenuItem, Order, OrderLine, OrderStatus, Session, StaffAccount, StaffRole } from '../types';
 
 interface RoleDashboardProps {
   role: Exclude<DashboardRole, 'waiter'>;
@@ -14,6 +14,9 @@ interface RoleDashboardProps {
   staff: StaffAccount[];
   customerSessions: Session[];
   customerOrderError: string;
+  menuItems: MenuItem[];
+  onSaveMenuItem: (details: Partial<MenuItem> & { id?: string }) => Promise<string | null>;
+  onRemoveMenuItem: (itemId: string) => void;
   now: number;
   onOpenWaiter: () => void;
   onShowTickets: () => void;
@@ -49,6 +52,9 @@ export function RoleDashboard({
   staff,
   customerSessions,
   customerOrderError,
+  menuItems,
+  onSaveMenuItem,
+  onRemoveMenuItem,
   now,
   onOpenWaiter,
   onShowTickets,
@@ -78,6 +84,15 @@ export function RoleDashboard({
   const [staffRole, setStaffRole] = useState<StaffRole>('waiter');
   const [staffError, setStaffError] = useState('');
   const [showTableQrs, setShowTableQrs] = useState(false);
+  const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
+  const [menuName, setMenuName] = useState('');
+  const [menuCategory, setMenuCategory] = useState<MenuItem['category']>('Burgers');
+  const [menuPrice, setMenuPrice] = useState('');
+  const [menuDescription, setMenuDescription] = useState('');
+  const [menuImage, setMenuImage] = useState('');
+  const [menuEmoji, setMenuEmoji] = useState('');
+  const [menuTag, setMenuTag] = useState('');
+  const [menuError, setMenuError] = useState('');
   const publicAppUrl = (import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).replace(/\/$/, '');
   const sessions = Object.values(active);
   const openOrders = sessions.flatMap((session) => session.orders);
@@ -103,6 +118,66 @@ export function RoleDashboard({
       lines: basketLines,
     });
     setBasket({});
+  };
+
+  const resetMenuForm = () => {
+    setEditingMenuId(null);
+    setMenuName('');
+    setMenuCategory('Burgers');
+    setMenuPrice('');
+    setMenuDescription('');
+    setMenuImage('');
+    setMenuEmoji('');
+    setMenuTag('');
+    setMenuError('');
+  };
+
+  const editMenuItem = (item: MenuItem) => {
+    setEditingMenuId(item.id);
+    setMenuName(item.name);
+    setMenuCategory(item.category);
+    setMenuPrice(String(item.price));
+    setMenuDescription(item.desc);
+    setMenuImage(item.image);
+    setMenuEmoji(item.emoji);
+    setMenuTag(item.tag ?? '');
+    setMenuError('');
+  };
+
+  const submitMenuItem = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const price = Number(menuPrice);
+    if (!menuName.trim() || !menuDescription.trim() || !menuImage.trim()) {
+      setMenuError('Name, description and image are required.');
+      return;
+    }
+    const error = await onSaveMenuItem({
+      id: editingMenuId ?? undefined,
+      name: menuName,
+      category: menuCategory,
+      price,
+      desc: menuDescription,
+      image: menuImage,
+      emoji: menuEmoji,
+      tag: menuTag,
+    });
+    if (error) setMenuError(error);
+    else resetMenuForm();
+  };
+
+  const uploadMenuImage = (file?: File) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setMenuError('Choose a JPG, PNG or WebP image.');
+      return;
+    }
+    if (file.size > 900_000) {
+      setMenuError('Image must be smaller than 900 KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setMenuImage(String(reader.result ?? ''));
+    reader.readAsDataURL(file);
   };
 
   const submitStaff = async (event: FormEvent<HTMLFormElement>) => {
@@ -152,6 +227,38 @@ export function RoleDashboard({
             onPrintBill={onPrintCustomerBill}
             onPrintTicket={onPrintTicket}
           />
+          <section className="role-section menu-management">
+            <SectionHeading title="Menu management" />
+            <p className="role-muted">Edit dish details, upload or link a picture, and add new items. Changes appear across the QR menu and other dashboards.</p>
+            <form className="menu-manager-form" onSubmit={submitMenuItem}>
+              <label>Item name<input value={menuName} onChange={(event) => setMenuName(event.target.value)} maxLength={80} required /></label>
+              <label>Category<select value={menuCategory} onChange={(event) => setMenuCategory(event.target.value as MenuItem['category'])}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
+              <label>Price (PKR)<input type="number" min="1" max="999999" value={menuPrice} onChange={(event) => setMenuPrice(event.target.value)} required /></label>
+              <label>Description<textarea value={menuDescription} onChange={(event) => setMenuDescription(event.target.value)} maxLength={300} rows={3} required /></label>
+              <label>Image URL or uploaded image<input value={menuImage.startsWith('data:image/') ? '' : menuImage} onChange={(event) => setMenuImage(event.target.value)} placeholder="https://... or /menu/item.jpg" /></label>
+              <label>Upload picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadMenuImage(event.target.files?.[0])} /></label>
+              <label>Emoji<input value={menuEmoji} onChange={(event) => setMenuEmoji(event.target.value)} maxLength={8} placeholder="🍔" /></label>
+              <label>Badge (optional)<input value={menuTag} onChange={(event) => setMenuTag(event.target.value)} maxLength={30} placeholder="Bestseller" /></label>
+              {menuImage ? <div className="menu-manager-preview"><img src={menuImage} alt="Menu item preview" /></div> : null}
+              {menuError ? <small className="staff-error" role="alert">{menuError}</small> : null}
+              <div className="menu-manager-actions">
+                <button className="btn btn-primary" type="submit">{editingMenuId ? 'Save changes' : 'Add menu item'}</button>
+                {editingMenuId ? <button className="btn btn-outline" type="button" onClick={resetMenuForm}>Cancel edit</button> : null}
+              </div>
+            </form>
+            <div className="menu-manager-list">
+              {menuItems.map((item) => (
+                <article className="menu-manager-row" key={item.id}>
+                  <img src={item.image} alt="" />
+                  <div><strong>{item.name}</strong><small>{item.category} · {formatMoney(item.price)}</small></div>
+                  <div className="menu-manager-row-actions">
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => editMenuItem(item)}>Edit</button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => onRemoveMenuItem(item.id)}>Remove</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
           <section className="role-section table-qr-section">
             <SectionHeading title="Dine-in QR ordering" />
             <p className="role-muted">Display or print a table QR so guests can order and track only their own tickets.</p>

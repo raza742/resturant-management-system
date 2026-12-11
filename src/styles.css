@@ -2275,6 +2275,22 @@ button {
 .staff-name strong { font-size: 13px; }
 .staff-name small { color: var(--muted); font-size: 11px; }
 .staff-role-label { color: var(--tomato-ink); background: var(--tomato-soft); padding: 5px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.menu-manager-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.menu-manager-form label { display: grid; gap: 6px; min-width: 0; color: var(--ink-soft); font-size: 12px; font-weight: 700; }
+.menu-manager-form input,
+.menu-manager-form select,
+.menu-manager-form textarea { width: 100%; min-height: 42px; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; resize: vertical; }
+.menu-manager-preview { grid-column: 1 / -1; width: 100%; height: 180px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--cream); }
+.menu-manager-preview img { width: 100%; height: 100%; object-fit: cover; }
+.menu-manager-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.menu-manager-form .staff-error { grid-column: 1 / -1; }
+.menu-manager-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.menu-manager-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.menu-manager-row > img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
+.menu-manager-row > div:nth-child(2) { display: grid; min-width: 0; }
+.menu-manager-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-manager-row small { color: var(--muted); }
+.menu-manager-row-actions { display: flex; gap: 6px; }
 
 @media (max-width: 900px) {
   .login-view { grid-template-columns: minmax(0, 1fr); }
@@ -2300,6 +2316,12 @@ button {
   .role-order-head { align-items: flex-start; }
   .role-ready-row { align-items: flex-start; flex-direction: column; }
   .staff-form { grid-template-columns: minmax(0, 1fr); }
+  .menu-manager-form { grid-template-columns: minmax(0, 1fr); }
+  .menu-manager-preview { height: 150px; }
+  .menu-manager-list { grid-template-columns: minmax(0, 1fr); }
+  .menu-manager-row { grid-template-columns: 56px minmax(0, 1fr); }
+  .menu-manager-row > img { width: 56px; height: 56px; }
+  .menu-manager-row-actions { grid-column: 1 / -1; }
   .staff-row { gap: 8px; flex-wrap: wrap; }
   .staff-name { flex-basis: calc(100% - 46px); }
   .staff-role-label { margin-left: 42px; }

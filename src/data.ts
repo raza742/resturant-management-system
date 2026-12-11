@@ -193,6 +193,10 @@ export const MENU: MenuItem[] = [
   },
 ];
 
+export function setMenuCatalog(items: MenuItem[]): void {
+  MENU.splice(0, MENU.length, ...items);
+}
+
 export const TABLES: TableMeta[] = [
   { id: 'T1', seats: 2, zone: 'Main Hall' },
   { id: 'T2', seats: 2, zone: 'Main Hall' },
