@@ -89,7 +89,7 @@ export interface Session {
   customerName?: string;
   customerPhone?: string;
   deliveryAddress?: string;
-  paymentChoice?: 'Cash on Delivery' | 'Cash' | 'JazzCash' | 'Online demo';
+  paymentChoice?: 'Cash on Delivery' | 'Cash' | 'JazzCash' | 'Online';
 }
 
 export interface AppState {
@@ -125,7 +125,7 @@ export type Action =
   | { type: 'SET_LINE_NOTE'; tableId: string; uid: string; note: string }
   | { type: 'SET_CART_NOTE'; tableId: string; note: string }
   | { type: 'SUBMIT_ORDER'; tableId: string }
-  | { type: 'CREATE_CUSTOMER_ORDER'; name: string; phone: string; address: string; paymentChoice: 'Cash on Delivery' | 'Online demo'; lines: OrderLine[] }
+  | { type: 'CREATE_CUSTOMER_ORDER'; name: string; phone: string; address: string; paymentChoice: 'Cash on Delivery' | 'Online'; lines: OrderLine[] }
   | { type: 'UPDATE_ORDER_STATUS'; tableId: string; orderId: string; status: OrderStatus }
   | { type: 'SET_ORDER_RIDER'; tableId: string; orderId: string; rider: string }
   | { type: 'CREATE_BILL'; tableId: string }

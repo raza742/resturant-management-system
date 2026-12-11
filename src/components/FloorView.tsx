@@ -36,7 +36,7 @@ export function FloorView({ active, history, customerSessions, now, onOpen, onSh
           </p>
         </div>
         <div className="intro-actions">
-          <span className="demo-pill demo-pill-dark">Demonstration prototype</span>
+          <span className="status-pill status-pill-dark">Operations workspace</span>
           <button type="button" className="btn btn-outline" onClick={onShowTickets}>
             View kitchen tickets
           </button>
@@ -60,7 +60,7 @@ export function FloorView({ active, history, customerSessions, now, onOpen, onSh
         <article className="stat-card">
           <small>Settled sales</small>
           <strong>{formatMoney(paidSales)}</strong>
-          <p>{history.length} closed sessions this demo</p>
+          <p>{history.length} closed sessions today</p>
         </article>
         <article className="stat-card">
           <small>Kitchen tickets</small>
@@ -190,8 +190,8 @@ export function FloorView({ active, history, customerSessions, now, onOpen, onSh
       </div>
 
       <p className="floor-note">
-        Demo tip: Table T4 starts seated with one printed order, so you can try the bill and
-        payment flow immediately.
+        Table T4 starts seated with one printed order, so you can try the bill and payment
+        flow immediately.
       </p>
     </div>
   );

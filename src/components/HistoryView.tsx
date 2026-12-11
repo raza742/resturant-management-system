@@ -32,7 +32,7 @@ export function HistoryView({ sessions, onPrint, onShowFloor }: HistoryViewProps
         <div className="empty-state empty-large">
           <span aria-hidden="true">🧾</span>
           <p>No closed sessions yet</p>
-          <small>Request a bill and confirm a demo payment to close a table.</small>
+          <small>Request a bill and confirm payment to close a table.</small>
           <button type="button" className="btn btn-primary" onClick={onShowFloor}>
             Go to the floor plan
           </button>

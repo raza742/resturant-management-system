@@ -55,7 +55,7 @@ export function BillModal({ session, onClose, onConfirm, onPrint }: BillModalPro
             <p>
               {RESTAURANT.address} · {RESTAURANT.phone}
             </p>
-            <p>NTN {RESTAURANT.ntn} · demo invoice</p>
+            <p>NTN {RESTAURANT.ntn} · Customer invoice</p>
           </div>
 
           <dl className="bill-meta">
@@ -128,15 +128,15 @@ export function BillModal({ session, onClose, onConfirm, onPrint }: BillModalPro
               {payment.method} · {formatTime(payment.paidAt)} · Ref {payment.reference}
             </p>
             <p className="micro">
-              Demo payment confirmed. Table {bill.tableId} is now available for new guests.
+              Payment confirmed. Table {bill.tableId} is now available for new guests.
             </p>
           </section>
         ) : (
           <section className="pay-box">
             <h3>Confirm payment</h3>
             <p>
-              Collect {formatMoney(bill.total)} and confirm the method used. This is a demo action —
-              no money is processed.
+              Collect {formatMoney(bill.total)} and confirm the payment method used.
+              Online payment processing is not configured.
             </p>
 
             <div className="pay-methods" role="radiogroup" aria-label="Payment method">

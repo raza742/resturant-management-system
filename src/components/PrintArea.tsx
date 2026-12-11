@@ -53,7 +53,7 @@ function TicketSheet({ order }: { order: Order }) {
         <span>{itemCount}</span>
       </div>
       <p className="print-center print-stamp">*** KITCHEN COPY ***</p>
-      <p className="print-center print-small">Demo prototype · not a real ticket</p>
+      <p className="print-center print-small">KITCHEN TICKET</p>
     </div>
   );
 }
@@ -133,7 +133,7 @@ function BillSheet({ session }: { session: Session }) {
       )}
       <hr />
       <p className="print-center">Thank you for dining with us.</p>
-      <p className="print-center print-small">Demo prototype · not a real invoice</p>
+      <p className="print-center print-small">Gillani Hotel and Restaurant</p>
     </div>
   );
 }

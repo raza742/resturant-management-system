@@ -50,7 +50,7 @@ export function LoginView({ setupRequired, setupEnabled, setupTokenRequired, bus
             <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={setupRequired ? 'new-password' : 'current-password'} minLength={setupRequired ? 6 : undefined} required /></label>
             {error ? <p className="login-error" role="alert">{error}</p> : null}
             <button className="btn btn-primary btn-wide auth-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : setupRequired ? 'Create Admin account' : 'Sign in'}<span aria-hidden="true">→</span></button>
-            {setupRequired ? <small className="login-demo-note">Use a password of at least 6 characters. This setup can create only the first Admin account.</small> : null}
+            {setupRequired ? <small className="login-security-note-inline">Use a password of at least 6 characters. This setup can create only the first Admin account.</small> : null}
           </form>
         )}
         <p className="login-security-note">Your account opens only the workspace assigned to your role.</p>

@@ -63,7 +63,7 @@ export function Header({
         </div>
 
         <div className="header-right">
-          <span className="demo-pill">Demo prototype</span>
+          <span className="status-pill">Operations workspace</span>
           <div className="waiter-chip">
             <span className="avatar" aria-hidden="true">{initials || account.initials}</span>
             <div>
@@ -71,7 +71,7 @@ export function Header({
               <small>{account.title}</small>
             </div>
           </div>
-          {accountRole === 'admin' ? <button type="button" className="btn btn-ghost-light" onClick={onReset}>Reset demo</button> : null}
+          {accountRole === 'admin' ? <button type="button" className="btn btn-ghost-light" onClick={onReset}>Reset data</button> : null}
           <button type="button" className="btn btn-ghost-light" onClick={onSignOut}>Sign out</button>
         </div>
       </div>

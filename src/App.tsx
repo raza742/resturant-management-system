@@ -259,13 +259,13 @@ export default function App() {
     }
   };
 
-  const resetDemo = () => {
+  const resetData = () => {
     dispatch({ type: 'RESET' });
     setResetOpen(false);
     setBillTable(null);
     setTableId(null);
     setView('floor');
-    setToast('Demo reset — sample data restored');
+    setToast('Data reset — starting records restored');
   };
 
   const signOut = async () => {
@@ -463,7 +463,7 @@ export default function App() {
 
         {!isCustomerRoute ? <footer className="app-foot">
           <p>
-            <strong>Demonstration prototype</strong> — legacy waiter orders remain in browser storage;
+            <strong>Operations workspace</strong> — legacy waiter orders remain in browser storage;
             QR/online customer tickets are stored in SQLite. Cash can be recorded, but JazzCash
             checkout is not configured.
           </p>
@@ -536,7 +536,7 @@ export default function App() {
       ) : null}
 
       {resetOpen ? (
-        <ConfirmDialog onCancel={() => setResetOpen(false)} onConfirm={resetDemo} />
+        <ConfirmDialog onCancel={() => setResetOpen(false)} onConfirm={resetData} />
       ) : null}
 
       {toast ? (

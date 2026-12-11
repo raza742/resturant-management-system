@@ -20,10 +20,10 @@ export function createInitialState(): AppState {
   const pizza = MENU.find((item) => item.id === 'fajita-pizza')!;
   const drink = MENU.find((item) => item.id === 'mint-margarita')!;
   const dessert = MENU.find((item) => item.id === 'gulab-jamun')!;
-  const sessionId = 'sess-demo-t4';
+  const sessionId = 'sess-t4-initial';
 
-  const demoOrder: Order = {
-    id: 'ord-demo-1042',
+  const initialOrder: Order = {
+    id: 'ord-initial-1042',
     number: 1042,
     tableId: 'T4',
     sessionId,
@@ -49,7 +49,7 @@ export function createInitialState(): AppState {
         id: sessionId,
         tableId: 'T4',
         openedAt: now - 24 * 60 * 1000,
-        orders: [demoOrder],
+        orders: [initialOrder],
         serviceType: 'dine-in',
       },
     },
@@ -405,6 +405,6 @@ export function saveState(state: AppState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    /* storage may be unavailable — the demo keeps working in memory */
+    /* Storage may be unavailable; the workspace continues in memory. */
   }
 }

@@ -151,7 +151,7 @@ button {
   flex-wrap: wrap;
 }
 
-.demo-pill {
+.status-pill {
   font-size: 10.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -164,7 +164,7 @@ button {
   white-space: nowrap;
 }
 
-.demo-pill-dark {
+.status-pill-dark {
   color: var(--tomato-ink);
   background: var(--tomato-soft);
   border-color: #f1b9ae;
@@ -2096,7 +2096,7 @@ button {
 .auth-submit { min-height: 49px; justify-content: space-between; margin-top: 6px; border-radius: 5px; font-size: 13px; }
 .auth-submit span { font-size: 19px; }
 .login-security-note { margin-top: 28px; padding-top: 18px; border-top: 1px solid #2a3930; color: #91a197; font-size: 11px; }
-.login-demo-note { color: #aab8af; font-size: 11px; line-height: 1.5; }
+.login-security-note-inline { display: block; color: #aab8af; font-size: 11px; line-height: 1.5; }
 .login-error { padding: 10px 12px; border-left: 3px solid #ef5c48; background: rgba(217,67,53,0.12); color: #ffb1a3; font-size: 12px; }
 
 .role-dashboard {

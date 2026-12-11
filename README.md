@@ -1,4 +1,4 @@
-# Gillani Hotel and Restaurant Operations Demo
+# Gillani Hotel and Restaurant Operations
 
 ## Local setup
 

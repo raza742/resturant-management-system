@@ -23,7 +23,7 @@ interface RoleDashboardProps {
   onPrintTicket: (order: Order) => void;
   onUpdateOrderStatus: (tableId: string, orderId: string, status: OrderStatus) => void;
   onAssignRider: (tableId: string, orderId: string, rider: string) => void;
-  onPlaceDeliveryOrder: (details: { name: string; phone: string; address: string; paymentChoice: 'Cash on Delivery' | 'Online demo'; lines: OrderLine[] }) => void;
+  onPlaceDeliveryOrder: (details: { name: string; phone: string; address: string; paymentChoice: 'Cash on Delivery' | 'Online'; lines: OrderLine[] }) => void;
   onAddStaff: (details: { name: string; username: string; password: string; role: StaffRole }) => Promise<string | null>;
   onRemoveStaff: (staffId: string) => void;
   onUpdateCustomerOrderStatus: (orderId: string, status: OrderStatus) => void;
@@ -71,7 +71,7 @@ export function RoleDashboard({
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [paymentChoice, setPaymentChoice] = useState<'Cash on Delivery' | 'Online demo'>('Cash on Delivery');
+  const [paymentChoice, setPaymentChoice] = useState<'Cash on Delivery' | 'Online'>('Cash on Delivery');
   const [staffName, setStaffName] = useState('');
   const [staffUsername, setStaffUsername] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
@@ -127,11 +127,11 @@ export function RoleDashboard({
     <div className={`role-dashboard role-${role}`}>
       <section className="page-intro role-intro">
         <div>
-          <p className="eyebrow">Gillani Hotel and Restaurant · Shared operations demo</p>
+          <p className="eyebrow">Gillani Hotel and Restaurant · Shared operations</p>
           <h2>{roleTitles[role]}</h2>
           <p className="lead">{roleCopy[role]}</p>
         </div>
-        <span className="demo-pill demo-pill-dark">Demo workspace</span>
+        <span className="status-pill status-pill-dark">Operations</span>
       </section>
 
       {role === 'admin' ? (
@@ -204,7 +204,7 @@ export function RoleDashboard({
       {role === 'customer' ? (
         <>
           <div className="customer-tools"><label htmlFor="menu-search">Search menu</label><input id="menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try pizza, burger, drinks..." /></div>
-          <div className="customer-layout"><div className="customer-menu">{MENU.filter((item) => `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase())).map((item) => <article className="customer-menu-item" key={item.id}><img src={item.image} alt="" /><div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong><button className="btn btn-outline" type="button" onClick={() => setBasket((current) => ({ ...current, [item.id]: (current[item.id] ?? 0) + 1 }))}>{basket[item.id] ? `Add another · ${basket[item.id]} in basket` : 'Add to basket'}</button></div></article>)}</div><aside className="customer-checkout"><h3>Your order</h3>{basketLines.length ? <ul className="checkout-lines">{basketLines.map((line) => <li key={line.itemId}><span>{line.qty} × {line.name}<small>{formatMoney(line.price * line.qty)}</small></span><button type="button" aria-label={`Remove one ${line.name}`} onClick={() => setBasket((current) => ({ ...current, [line.itemId]: Math.max(0, (current[line.itemId] ?? 0) - 1) }))}>−</button></li>)}</ul> : <p className="role-muted">Your basket is empty.</p>}<strong className="checkout-total">Total <span>{formatMoney(basketTotal)}</span></strong><label>Full name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} autoComplete="name" /></label><label>Phone<input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} autoComplete="tel" /></label><label>Delivery address<input value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} autoComplete="street-address" /></label><label>Payment<select value={paymentChoice} onChange={(event) => setPaymentChoice(event.target.value as 'Cash on Delivery' | 'Online demo')}><option>Cash on Delivery</option><option>Online demo</option></select></label><button className="btn btn-primary btn-wide" type="button" disabled={!basketLines.length || !customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()} onClick={placeCustomerOrder}>Place demo order</button><small>4 km zone validation and online payments require live location and gateway integrations.</small></aside></div>
+          <div className="customer-layout"><div className="customer-menu">{MENU.filter((item) => `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase())).map((item) => <article className="customer-menu-item" key={item.id}><img src={item.image} alt="" /><div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong><button className="btn btn-outline" type="button" onClick={() => setBasket((current) => ({ ...current, [item.id]: (current[item.id] ?? 0) + 1 }))}>{basket[item.id] ? `Add another · ${basket[item.id]} in basket` : 'Add to basket'}</button></div></article>)}</div><aside className="customer-checkout"><h3>Your order</h3>{basketLines.length ? <ul className="checkout-lines">{basketLines.map((line) => <li key={line.itemId}><span>{line.qty} × {line.name}<small>{formatMoney(line.price * line.qty)}</small></span><button type="button" aria-label={`Remove one ${line.name}`} onClick={() => setBasket((current) => ({ ...current, [line.itemId]: Math.max(0, (current[line.itemId] ?? 0) - 1) }))}>−</button></li>)}</ul> : <p className="role-muted">Your basket is empty.</p>}<strong className="checkout-total">Total <span>{formatMoney(basketTotal)}</span></strong><label>Full name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} autoComplete="name" /></label><label>Phone<input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} autoComplete="tel" /></label><label>Delivery address<input value={deliveryAddress} onChange={(event) => setDeliveryAddress(event.target.value)} autoComplete="street-address" /></label><label>Payment<select value={paymentChoice} onChange={(event) => setPaymentChoice(event.target.value as 'Cash on Delivery' | 'Online')}><option>Cash on Delivery</option><option>Online</option></select></label><button className="btn btn-primary btn-wide" type="button" disabled={!basketLines.length || !customerName.trim() || !customerPhone.trim() || !deliveryAddress.trim()} onClick={placeCustomerOrder}>Place order</button><small>4 km zone validation and online payments require live location and gateway integrations.</small></aside></div>
           {deliverySessions.length || completedDeliveries.length ? <section className="role-section"><SectionHeading title="Track delivery orders" />{[...deliverySessions, ...completedDeliveries].map((session) => session.orders.map((order) => <div className="role-ready-row" key={order.id}><span>#{order.number} · {order.status}<small>{session.customerName} · {session.deliveryAddress}</small></span><strong>{session.paymentChoice ?? session.payment?.method}</strong></div>))}</section> : null}
         </>
       ) : null}
