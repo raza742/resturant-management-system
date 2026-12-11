@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CATEGORIES, MENU, RESTAURANT } from '../data';
 import { formatMoney, formatTime } from '../lib';
 import type { OrderLine, Session } from '../types';
@@ -31,7 +31,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
   const [note, setNote] = useState('');
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<'All' | 'Deals' | (typeof CATEGORIES)[number]>('All');
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number] | 'All'>('All');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -45,10 +45,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
   const basketCount = basketLines.reduce((sum, line) => sum + line.qty, 0);
   const visibleMenu = MENU.filter((item) => {
     const matchesQuery = `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase());
-    const dealItemIds = new Set(['zinger', 'fajita-pizza', 'seekh', 'mint-margarita', 'falooda', 'crown-crust']);
-    const matchesCategory = category === 'All'
-      || (category === 'Deals' && (Boolean(item.tag) || dealItemIds.has(item.id)))
-      || item.category === category;
+    const matchesCategory = category === 'All' || item.category === category;
     return matchesQuery && matchesCategory;
   });
 
@@ -173,18 +170,13 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
       </header>
 
       <section className="customer-order-hero">
-        <img src="/menu/zinger.jpg" alt="Gillani signature zinger burger" />
+        <img src="/menu/zinger.jpg" alt="Gillani restaurant signature dish" />
         <div className="customer-order-shade" />
         <div className="customer-order-hero-copy">
           <span className="customer-open-badge"><i /> Open now</span>
-          <p>{session ? 'Private order tracking' : isDineIn ? `Dining at Table ${tableId}` : 'Gillani delivery'}</p>
-          <h1>{session ? 'Track your meal' : 'Made fresh. Served hot.'}</h1>
-          <small>Charcoal grills · Freshly baked pizzas · Family favourites</small>
-        </div>
-        <div className="customer-hero-stats" aria-label="Restaurant highlights">
-          <span><strong>4.8</strong><small>Guest rating</small></span>
-          <span><strong>25–30</strong><small>Minutes</small></span>
-          <span><strong>20+</strong><small>Fresh dishes</small></span>
+          <p>{session ? 'Your private order' : isDineIn ? `Dining at Table ${tableId}` : 'Gillani delivery'}</p>
+          <h1>{session ? 'Track your meal' : 'Freshly prepared for you'}</h1>
+          <small>{RESTAURANT.address} · Estimated preparation 30 min</small>
         </div>
       </section>
 
@@ -257,28 +249,32 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
             </label>
           </div>
           <div className="customer-category-list" aria-label="Menu categories">
-            {(['All', 'Deals', ...CATEGORIES] as const).map((entry) => (
-              <button type="button" key={entry} className={category === entry ? 'is-active' : ''} onClick={() => setCategory(entry as typeof category)}>{entry}</button>
+            {(['All', ...CATEGORIES] as const).map((entry) => (
+              <button type="button" key={entry} className={category === entry ? 'is-active' : ''} onClick={() => setCategory(entry)}>{entry}</button>
             ))}
           </div>
           <div className="customer-menu-grid">
-            {visibleMenu.map((item, index) => (
-              <article className={`customer-menu-card ${(basket[item.id] ?? 0) > 0 ? 'is-selected' : ''}`} key={item.id} style={{ '--card-order': index } as CSSProperties}>
+            {visibleMenu.map((item) => (
+              <article
+                className={`customer-menu-card ${(basket[item.id] ?? 0) > 0 ? 'is-selected' : ''}`}
+                key={item.id}
+                onMouseMove={(event) => {
+                  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const x = (event.clientX - rect.left) / rect.width;
+                  const y = (event.clientY - rect.top) / rect.height;
+                  event.currentTarget.style.setProperty('--rx', `${(0.5 - y) * 5}deg`);
+                  event.currentTarget.style.setProperty('--ry', `${(x - 0.5) * 6}deg`);
+                  event.currentTarget.style.setProperty('--spot-x', `${x * 100}%`);
+                  event.currentTarget.style.setProperty('--spot-y', `${y * 100}%`);
+                }}
+                onMouseLeave={(event) => {
+                  event.currentTarget.style.setProperty('--rx', '0deg');
+                  event.currentTarget.style.setProperty('--ry', '0deg');
+                }}
+              >
                 <div className="customer-menu-image-wrap"><img src={item.image} alt={item.name} loading="lazy" />{item.tag ? <span>{item.tag}</span> : null}</div>
-                <div className="customer-menu-copy">
-                  <small>{item.category}</small>
-                  <h3>{item.name}</h3>
-                  <p>{item.desc}</p>
-                  <div className="customer-menu-meta">
-                    <span aria-label="Rating"><span className="rating-star">★</span> {(4.6 + (item.id.length % 4) * 0.1).toFixed(1)}</span>
-                    <span>{15 + (item.id.length % 16)} min</span>
-                  </div>
-                  <div className="customer-menu-price">
-                    {category === 'Deals' ? <del>{formatMoney(Math.round(item.price * 1.14 / 10) * 10)}</del> : null}
-                    <strong>{formatMoney(item.price)}</strong>
-                    {category === 'Deals' ? <span className="customer-save-badge">Save 14%</span> : null}
-                  </div>
-                </div>
+                <div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong></div>
                 <div className="customer-menu-stepper">
                   <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.max(0, (current[item.id] ?? 0) - 1) }))}>−</button>
                   <span>{basket[item.id] ?? 0}</span>
