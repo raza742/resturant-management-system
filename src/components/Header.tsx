@@ -57,8 +57,8 @@ export function Header({
             GH
           </div>
           <div className="brand-text">
-            <h1>Gillani Hotel and Restaurant</h1>
-            <p>Hotel &amp; Restaurant Smart Operations</p>
+            <h1>Gillani Hotel</h1>
+            <p>&amp; Restaurant · Smart Operations</p>
           </div>
         </div>
 

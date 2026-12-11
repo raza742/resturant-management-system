@@ -27,11 +27,11 @@ export function LoginView({ setupRequired, setupEnabled, setupTokenRequired, bus
       <div className="login-visual">
         <img src="/menu/zinger.jpg" alt="Gillani Zinger Burger" />
         <div className="login-visual-shade" />
-        <div className="login-brandline"><span>GH</span><strong>GILLANI HOTEL AND RESTAURANT</strong></div>
+        <div className="login-brandline"><span>GH</span><strong>GILLANI HOTEL &amp; RESTAURANT</strong></div>
         <div className="login-caption">
           <p>GOOD FOOD. GREAT SERVICE.</p>
           <h2>One team.<br />One smooth service.</h2>
-          <span>Restaurant operations portal · Gulberg III, Lahore</span>
+          <span>Gillani hospitality operations · Gulberg III, Lahore</span>
         </div>
       </div>
       <div className="login-panel">

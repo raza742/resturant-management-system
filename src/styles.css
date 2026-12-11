@@ -1,19 +1,21 @@
 :root {
-  --ink: #382a27;
+  --ink: #33201e;
   --ink-soft: #62504a;
-  --muted: #8b7b75;
-  --cream: #fffaf0;
-  --paper: #fffefd;
-  --line: #f1dfbd;
-  --line-strong: #d7b96d;
-  --tomato: #c9342f;
-  --tomato-ink: #9d1d21;
-  --tomato-soft: #fff1eb;
-  --green: #5f9368;
-  --green-soft: #ebf4e9;
-  --clay: #a51d24;
+  --muted: #897772;
+  --cream: #fbf6ea;
+  --paper: #fffefb;
+  --line: #eadcc3;
+  --line-strong: #d1b05f;
+  --tomato: #bd252b;
+  --tomato-ink: #8f171b;
+  --tomato-soft: #fff1e8;
+  --gold: #f2b82c;
+  --gold-ink: #7b5410;
+  --green: #3f8061;
+  --green-soft: #edf6ef;
+  --clay: #9f1d22;
   --clay-soft: #fff0e9;
-  --shadow-sm: 0 1px 2px rgba(82, 50, 42, 0.04), 0 8px 20px -16px rgba(82, 50, 42, 0.25);
+  --shadow-sm: 0 1px 2px rgba(82, 50, 42, 0.04), 0 10px 24px -18px rgba(82, 50, 42, 0.28);
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
@@ -41,8 +43,9 @@ body::before {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(900px 500px at 12% -10%, rgba(233, 101, 98, 0.11), transparent 60%),
-    radial-gradient(700px 500px at 100% 0%, rgba(95, 147, 104, 0.1), transparent 60%);
+    radial-gradient(850px 480px at 8% -12%, rgba(242, 184, 44, 0.14), transparent 62%),
+    radial-gradient(720px 520px at 105% 10%, rgba(189, 37, 43, 0.08), transparent 58%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 45%);
   z-index: 0;
 }
 
@@ -95,9 +98,9 @@ button {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: #9d1d21;
+  background: linear-gradient(115deg, #86171b 0%, #a91f24 65%, #b92b2f 100%);
   color: #fffaf0;
-  box-shadow: 0 8px 30px -20px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 10px 34px -22px rgba(66, 12, 14, 0.95);
 }
 
 .header-inner {
@@ -120,14 +123,14 @@ button {
 .brand-mark {
   width: 46px;
   height: 46px;
-  border-radius: 14px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   font-family: var(--serif);
-  font-size: 18px;
-  letter-spacing: 0.02em;
-  color: #ffffff;
-  background: linear-gradient(150deg, #ffd45a, #efb62f 60%, #d58a16);
+  font-size: 17px;
+  letter-spacing: 0;
+  color: #7b3d14;
+  background: linear-gradient(145deg, #ffe29a 0%, #f5c54d 58%, #df9d18 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px -10px rgba(0, 0, 0, 0.9);
 }
 
@@ -206,8 +209,8 @@ button {
 }
 
 .app-nav {
-  background: #b6272d;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(112, 18, 22, 0.92);
+  border-top: 1px solid rgba(255, 224, 132, 0.12);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -297,10 +300,10 @@ button {
   font-weight: 650;
   cursor: pointer;
   transition:
-    transform 0.15s ease,
-    background 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    transform 0.18s cubic-bezier(.2,.75,.25,1),
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
   background: transparent;
   color: var(--ink);
   white-space: nowrap;
@@ -312,9 +315,9 @@ button {
 }
 
 .btn-primary {
-  background: var(--tomato);
+  background: linear-gradient(135deg, #d02d32, #ad2025);
   color: #ffffff;
-  box-shadow: 0 10px 20px -14px rgba(166, 46, 37, 0.55);
+  box-shadow: 0 12px 24px -16px rgba(133, 20, 24, 0.72);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -560,7 +563,7 @@ button {
   gap: 12px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 10px;
   padding: 16px;
   cursor: pointer;
   color: var(--ink);
@@ -574,7 +577,7 @@ button {
 .table-card:hover {
   transform: translateY(-3px);
   border-color: var(--line-strong);
-  box-shadow: 0 20px 34px -24px rgba(25, 20, 16, 0.55);
+  box-shadow: 0 24px 38px -26px rgba(70, 29, 23, 0.58);
 }
 
 .table-card.is-occupied {
@@ -2076,14 +2079,14 @@ button {
 .login-visual { position: relative; min-height: 680px; overflow: hidden; background: #351113; }
 .login-visual > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 54%; }
 .login-visual-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 21, 17, 0.1) 18%, rgba(14, 21, 17, 0.28) 44%, rgba(14, 21, 17, 0.94) 100%), linear-gradient(90deg, rgba(14, 21, 17, 0.14), transparent 70%); }
-.login-brandline { position: absolute; top: 34px; left: clamp(22px, 4vw, 58px); display: flex; align-items: center; gap: 12px; color: white; }
-.login-brandline span { width: 42px; height: 42px; display: grid; place-items: center; background: var(--tomato); font-family: var(--serif); font-size: 16px; font-weight: 700; }
+.login-brandline { position: absolute; z-index: 2; top: 34px; left: clamp(22px, 4vw, 58px); display: flex; align-items: center; gap: 12px; color: white; animation: brand-enter 0.55s ease both; }
+.login-brandline span { width: 42px; height: 42px; display: grid; place-items: center; background: linear-gradient(145deg, #ffe29a, #df9d18); color: #7b3d14; font-family: var(--serif); font-size: 16px; font-weight: 700; box-shadow: 0 12px 24px -16px rgba(0,0,0,.8); }
 .login-brandline strong { font-size: 12px; letter-spacing: 0.14em; color: #ffe9a6; }
-.login-caption { position: absolute; left: clamp(22px, 5vw, 68px); right: 28px; bottom: clamp(36px, 8vh, 82px); }
-.login-caption p { margin-bottom: 12px; color: #ff9a7d; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; }
+.login-caption { position: absolute; z-index: 2; left: clamp(22px, 5vw, 68px); right: 28px; bottom: clamp(36px, 8vh, 82px); animation: caption-enter 0.65s 0.08s cubic-bezier(.2,.75,.25,1) both; }
+.login-caption p { margin-bottom: 12px; color: #ffd15a; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; }
 .login-caption h2 { font-size: clamp(38px, 5vw, 66px); line-height: 0.98; color: #fff; }
 .login-caption > span { display: block; margin-top: 18px; color: rgba(255,255,255,0.72); font-size: 13px; }
-.login-panel { width: 100%; max-width: 520px; align-self: center; justify-self: center; padding: 48px clamp(28px, 5vw, 70px); }
+.login-panel { width: 100%; max-width: 520px; align-self: center; justify-self: center; padding: 48px clamp(28px, 5vw, 70px); animation: panel-enter 0.5s 0.12s cubic-bezier(.2,.75,.25,1) both; }
 .login-heading { margin-bottom: 30px; }
 .login-heading .eyebrow { color: #ff826b; }
 .login-heading h2 { margin: 4px 0 9px; color: #f8faf7; font-family: var(--sans); font-size: 30px; font-weight: 750; }
@@ -2104,8 +2107,52 @@ button {
 }
 
 @keyframes role-enter {
-  from { opacity: 0; transform: translateY(5px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes brand-enter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes caption-enter {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.page-intro,
+.stat-card,
+.role-section,
+.table-card,
+.role-order,
+.customer-menu-item,
+.customer-checkout {
+  animation: surface-enter 0.42s cubic-bezier(.2,.75,.25,1) both;
+}
+
+.stat-card:nth-child(2),
+.table-card:nth-child(3n + 2),
+.role-order:nth-child(2),
+.customer-menu-item:nth-child(2) { animation-delay: 0.05s; }
+
+.stat-card:nth-child(3),
+.table-card:nth-child(3n + 3),
+.role-order:nth-child(3),
+.customer-menu-item:nth-child(3) { animation-delay: 0.1s; }
+
+.stat-card:nth-child(4),
+.role-order:nth-child(4),
+.customer-menu-item:nth-child(4) { animation-delay: 0.15s; }
+
+@keyframes surface-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .role-intro {
@@ -2510,6 +2557,15 @@ button {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @media (max-width: 900px) {
   .bill-body {
     grid-template-columns: minmax(0, 1fr);
@@ -2531,6 +2587,11 @@ button {
     padding: 12px 14px;
     gap: 10px;
   }
+
+  .brand-mark { width: 42px; height: 42px; }
+  .header-right { gap: 7px; }
+  .status-pill { display: none; }
+  .waiter-chip { padding-right: 8px; }
 
   .brand-text h1 {
     font-size: 18px;
