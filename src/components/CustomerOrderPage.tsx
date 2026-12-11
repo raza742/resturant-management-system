@@ -165,14 +165,19 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
     <div className="customer-order-page">
       <header className="customer-order-header">
         <div className="brand-mark" aria-hidden="true">GH</div>
-        <div><strong>{RESTAURANT.name}</strong><small>Live menu · {isDineIn ? `Table ${tableId}` : 'Online order'}</small></div>
-        {basketCount > 0 ? <span className="customer-basket-count" aria-label={`${basketCount} items in basket`}><span>{basketCount}</span> items</span> : null}
+        <div><strong>{RESTAURANT.name}</strong><small>{isDineIn ? `Dine-in · Table ${tableId}` : 'Delivery ordering'}</small></div>
+        {basketCount > 0 ? <span className="customer-basket-count" aria-label={`${basketCount} items in basket`}><span>{basketCount}</span> <small>items</small></span> : null}
       </header>
 
-      <section className="customer-order-intro">
-        <p className="eyebrow">{session ? 'PRIVATE ORDER TRACKING' : 'ORDER DIRECT FROM THE KITCHEN'}</p>
-        <h1>{session ? 'Your order' : isDineIn ? `What would you like, Table ${tableId}?` : 'Order for delivery'}</h1>
-        <p>{session ? 'Keep this private link open to track your kitchen tickets.' : 'Explore the menu and send your order straight to the kitchen.'}</p>
+      <section className="customer-order-hero">
+        <img src="/menu/zinger.jpg" alt="Gillani restaurant signature dish" />
+        <div className="customer-order-shade" />
+        <div className="customer-order-hero-copy">
+          <span className="customer-open-badge"><i /> Open now</span>
+          <p>{session ? 'Your private order' : isDineIn ? `Dining at Table ${tableId}` : 'Gillani delivery'}</p>
+          <h1>{session ? 'Track your meal' : 'Freshly prepared for you'}</h1>
+          <small>{RESTAURANT.address} · Estimated preparation 30 min</small>
+        </div>
       </section>
 
       {session ? (
@@ -237,7 +242,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
       {(!token || (session && !session.payment)) ? (
         <section className="customer-menu-section">
           <div className="customer-menu-toolbar">
-            <div><span className="eyebrow">GILLANI MENU</span><strong>Choose your favourites</strong></div>
+            <div><span className="eyebrow">GILLANI MENU</span><strong>{category === 'All' ? 'Popular choices' : category}</strong></div>
             <label className="customer-search-box" htmlFor="customer-menu-search">
               <span aria-hidden="true">⌕</span>
               <input id="customer-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes" />
@@ -279,7 +284,7 @@ export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
               disabled={busy || basketLines.length === 0 || !name.trim() || (!session && !isDineIn && (!phone.trim() || !address.trim())) || Boolean(session?.payment)}
               onClick={() => void (session ? addToOrder() : placeFirstOrder())}
             >
-              {busy ? 'Please wait…' : session ? 'Add items · send a new kitchen ticket' : 'Place order · start ETA timer'}
+              {busy ? 'Sending order…' : session ? `Add ${basketCount} item${basketCount === 1 ? '' : 's'} to this order` : `Place order · ${formatMoney(basketTotal)}`}
             </button>
             {session?.bill && !session.payment ? <small className="customer-bill-update-note">Adding items creates a separate kitchen ticket and automatically updates this same bill total.</small> : null}
           </div>
