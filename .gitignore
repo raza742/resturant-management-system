@@ -1,0 +1,9 @@
+/freebuff-sites-build/
+node_modules/
+dist/
+/data/
+.env
+.env.*
+!.env.example
+.vscode/
+*.log

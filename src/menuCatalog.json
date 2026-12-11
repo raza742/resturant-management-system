@@ -1,0 +1,22 @@
+{
+  "zinger": { "name": "Royal Zinger Burger", "price": 650 },
+  "beef-cheese": { "name": "Beef Cheese Burger", "price": 780 },
+  "chicken-patty": { "name": "Chicken Patty Burger", "price": 550 },
+  "double-decker": { "name": "Mighty Double Decker", "price": 980 },
+  "fajita-pizza": { "name": "Chicken Fajita Pizza", "price": 1450 },
+  "tikka-pizza": { "name": "Chicken Tikka Pizza", "price": 1350 },
+  "sicilian": { "name": "Fajita Sicilian", "price": 1950 },
+  "crown-crust": { "name": "Cheesy Crown Crust", "price": 1750 },
+  "seekh": { "name": "Chicken Seekh Kebab", "price": 620 },
+  "bihari": { "name": "Beef Bihari Boti", "price": 950 },
+  "malai": { "name": "Malai Tikka (Half)", "price": 890 },
+  "tikka-leg": { "name": "Chicken Tikka Leg", "price": 480 },
+  "lime-soda": { "name": "Fresh Lime Soda", "price": 260 },
+  "mint-margarita": { "name": "Mint Margarita", "price": 320 },
+  "soft-drink": { "name": "Soft Drink 400 ml", "price": 150 },
+  "kashmiri-chai": { "name": "Kashmiri Chai", "price": 280 },
+  "lava-cake": { "name": "Molten Lava Cake", "price": 450 },
+  "gulab-jamun": { "name": "Gulab Jamun (2 pcs)", "price": 220 },
+  "cheesecake": { "name": "Nutella Cheesecake", "price": 520 },
+  "falooda": { "name": "Kulfi Falooda", "price": 380 }
+}

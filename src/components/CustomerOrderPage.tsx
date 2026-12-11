@@ -1,0 +1,276 @@
+import { useEffect, useMemo, useState } from 'react';
+import { MENU, RESTAURANT } from '../data';
+import { formatMoney, formatTime } from '../lib';
+import type { OrderLine, Session } from '../types';
+
+interface CustomerOrderPageProps {
+  tableId: string;
+}
+
+function trackingTokenFromUrl() {
+  return new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+}
+
+async function customerRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? 'The request could not be completed.');
+  return result as T;
+}
+
+export function CustomerOrderPage({ tableId }: CustomerOrderPageProps) {
+  const [token, setToken] = useState(trackingTokenFromUrl);
+  const [session, setSession] = useState<Session | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [note, setNote] = useState('');
+  const [basket, setBasket] = useState<Record<string, number>>({});
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now());
+
+  const isDineIn = /^T(?:[1-9]|10)$/.test(tableId);
+  const basketLines: OrderLine[] = useMemo(() => MENU.flatMap((item) => {
+    const qty = basket[item.id] ?? 0;
+    return qty ? [{ itemId: item.id, name: item.name, price: item.price, qty, note: '' }] : [];
+  }), [basket]);
+  const basketTotal = basketLines.reduce((sum, line) => sum + line.price * line.qty, 0);
+  const visibleMenu = MENU.filter((item) => `${item.name} ${item.category} ${item.desc}`.toLowerCase().includes(query.toLowerCase()));
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    const load = async () => {
+      try {
+        const result = await customerRequest<{ session: Session }>(`/api/customer/sessions/${encodeURIComponent(token)}`);
+        if (active) {
+          setSession(result.session);
+          setError('');
+        }
+      } catch (requestError) {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Could not load this order.');
+      }
+    };
+    void load();
+    const refresh = window.setInterval(() => void load(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(refresh);
+    };
+  }, [token]);
+
+  const updateSession = (updated: Session) => {
+    setSession(updated);
+    setError('');
+  };
+
+  const placeFirstOrder = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await customerRequest<{ token: string; session: Session }>('/api/customer/sessions', {
+        method: 'POST',
+        body: JSON.stringify({
+          serviceType: isDineIn ? 'dine-in' : 'delivery',
+          tableId,
+          name,
+          phone,
+          address,
+          note,
+          lines: basketLines,
+        }),
+      });
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#token=${result.token}`);
+      setToken(result.token);
+      setSession(result.session);
+      setBasket({});
+      setNote('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not place this order.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addToOrder = async () => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await customerRequest<{ session: Session }>(`/api/customer/sessions/${encodeURIComponent(token)}/orders`, {
+        method: 'POST',
+        body: JSON.stringify({ lines: basketLines, note }),
+      });
+      updateSession(result.session);
+      setBasket({});
+      setNote('');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not add these items.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const requestBill = async () => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await customerRequest<{ session: Session }>(`/api/customer/sessions/${encodeURIComponent(token)}/bill`, { method: 'POST' });
+      updateSession(result.session);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not request the bill.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const choosePayment = async (method: 'Cash' | 'JazzCash') => {
+    if (!token) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await customerRequest<{ session: Session }>(`/api/customer/sessions/${encodeURIComponent(token)}/payment-choice`, {
+        method: 'POST',
+        body: JSON.stringify({ method }),
+      });
+      updateSession(result.session);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Could not choose this payment method.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const trackingLink = token ? `${window.location.origin}${window.location.pathname}${window.location.search}#token=${token}` : '';
+
+  return (
+    <div className="customer-order-page">
+      <header className="customer-order-header">
+        <div className="brand-mark" aria-hidden="true">GH</div>
+        <div><strong>{RESTAURANT.name}</strong><small>{isDineIn ? `Table ${tableId}` : 'Online order'}</small></div>
+      </header>
+
+      <section className="customer-order-intro">
+        <p className="eyebrow">{session ? 'PRIVATE ORDER TRACKING' : 'ORDER DIRECT FROM THE KITCHEN'}</p>
+        <h1>{session ? 'Your order' : isDineIn ? `Order for table ${tableId}` : 'Order for delivery'}</h1>
+        <p>{session ? 'This private link shows only this order. Keep it to track updates and add another ticket.' : 'Choose your food and follow its kitchen progress from your phone.'}</p>
+      </section>
+
+      {session ? (
+        <section className="customer-tracking-card">
+          <div className="customer-tracking-head">
+            <div><small>ORDER NUMBER</small><h2>#{session.orders[0]?.number}</h2></div>
+            <span className="customer-order-badge">{session.serviceType === 'dine-in' ? `Table ${session.tableId}` : 'Delivery'}</span>
+          </div>
+          {session.serviceType === 'delivery' ? <p className="customer-delivery-destination">{session.customerName} · {session.deliveryAddress}</p> : null}
+          <div className="customer-ticket-list">
+            {session.orders.map((order) => {
+              const remaining = Math.max(0, order.createdAt + (order.etaMinutes ?? 30) * 60_000 - now);
+              const isComplete = !['Confirmed', 'Preparing'].includes(order.status);
+              const etaLabel = order.status === 'Ready' ? 'Ready now'
+                : order.status === 'Out for Delivery' ? 'On the way'
+                  : order.status === 'Delivered' ? 'Delivered'
+                    : order.status === 'Served' ? 'Served'
+                      : `${Math.floor(remaining / 60_000)}:${String(Math.floor(remaining / 1000) % 60).padStart(2, '0')}`;
+              return (
+                <article className="customer-ticket" key={order.id}>
+                  <div className="customer-ticket-heading">
+                    <strong>Kitchen ticket #{order.number}</strong>
+                    <span className={`customer-order-status status-${order.status.toLowerCase().replace(/\s/g, '-')}`}>{order.status}</span>
+                  </div>
+                  <p>{order.lines.map((line) => `${line.qty} × ${line.name}`).join(' · ')}</p>
+                  {order.note ? <small>Note: {order.note}</small> : null}
+                  <div className="customer-eta" aria-live="polite">
+                    <span>{isComplete ? 'Order update' : 'Estimated time remaining'}</span>
+                    <strong>{etaLabel}</strong>
+                  </div>
+                  <small>Sent {formatTime(order.createdAt)} · estimated {order.etaMinutes ?? 30} min</small>
+                </article>
+              );
+            })}
+          </div>
+
+          {session.bill ? (
+            <section className="customer-bill-summary">
+              <h3>Combined bill · #{session.bill.number}</h3>
+              {session.bill.lines.map((line, index) => (
+                <div className="customer-bill-line" key={`${line.name}-${index}`}><span>{line.qty} × {line.name}</span><strong>{formatMoney(line.qty * line.price)}</strong></div>
+              ))}
+              <div className="customer-bill-line"><span>Subtotal</span><strong>{formatMoney(session.bill.subtotal)}</strong></div>
+              <div className="customer-bill-line"><span>Service charge (5%)</span><strong>{formatMoney(session.bill.service)}</strong></div>
+              <div className="customer-bill-total"><span>Total payable</span><strong>{formatMoney(session.bill.total)}</strong></div>
+              {session.payment ? <p className="customer-payment-note">Paid by {session.payment.method} · Ref {session.payment.reference}</p> : (
+                <div className="customer-payment-actions">
+                  {session.paymentChoice === 'Cash' ? <p className="customer-payment-note">{session.serviceType === 'delivery' ? 'Cash on delivery selected. Pay when your order arrives.' : 'Cash selected. Please pay the cashier when they bring your bill.'}</p> : null}
+                  <button type="button" className="btn btn-outline" onClick={() => void choosePayment('Cash')} disabled={busy}>{session.serviceType === 'delivery' ? 'Cash on delivery' : 'Pay cash to cashier'}</button>
+                  <button type="button" className="btn btn-primary" onClick={() => void choosePayment('JazzCash')} disabled={busy}>Pay with JazzCash</button>
+                </div>
+              )}
+            </section>
+          ) : (
+            <button type="button" className="btn btn-outline btn-wide" onClick={() => void requestBill()} disabled={busy}>Request one combined bill</button>
+          )}
+          {session.payment ? <p className="customer-payment-note">Payment received. This private tracking link will continue to show your receipt.</p> : null}
+          <div className="customer-private-link"><small>Private tracking link — save it to return to this order.</small><a href={trackingLink}>{trackingLink}</a></div>
+        </section>
+      ) : null}
+
+      {(!token || (session && !session.payment)) ? (
+        <section className="customer-menu-section">
+          <div className="customer-menu-toolbar">
+            <label htmlFor="customer-menu-search">Menu</label>
+            <input id="customer-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search dishes" />
+          </div>
+          <div className="customer-menu-grid">
+            {visibleMenu.map((item) => (
+              <article className="customer-menu-card" key={item.id}>
+                <img src={item.image} alt="" loading="lazy" />
+                <div><small>{item.category}</small><h3>{item.name}</h3><p>{item.desc}</p><strong>{formatMoney(item.price)}</strong></div>
+                <div className="customer-menu-stepper">
+                  <button type="button" aria-label={`Remove one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.max(0, (current[item.id] ?? 0) - 1) }))}>−</button>
+                  <span>{basket[item.id] ?? 0}</span>
+                  <button type="button" aria-label={`Add one ${item.name}`} onClick={() => setBasket((current) => ({ ...current, [item.id]: Math.min(99, (current[item.id] ?? 0) + 1) }))}>+</button>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="customer-order-checkout">
+            {!session && !isDineIn ? (
+              <div className="customer-checkout-details">
+                <label>Your name<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label>
+                <label>Phone<input value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" /></label>
+                <label>Delivery address<input value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="street-address" /></label>
+              </div>
+            ) : null}
+            {!session && isDineIn ? <label className="customer-name-field">Your name<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label> : null}
+            {basketLines.length ? <label className="customer-name-field">Kitchen note (optional)<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} placeholder="Allergies or serving instructions" /></label> : null}
+            <div className="customer-order-total"><span>{session ? 'Add-on ticket subtotal' : 'Order subtotal'}</span><strong>{formatMoney(basketTotal)}</strong></div>
+            {error ? <p className="customer-order-error" role="alert">{error}</p> : null}
+            <button
+              type="button"
+              className="btn btn-primary btn-wide"
+              disabled={busy || basketLines.length === 0 || !name.trim() || (!session && !isDineIn && (!phone.trim() || !address.trim())) || Boolean(session?.payment)}
+              onClick={() => void (session ? addToOrder() : placeFirstOrder())}
+            >
+              {busy ? 'Please wait…' : session ? 'Add items · send a new kitchen ticket' : 'Place order · start ETA timer'}
+            </button>
+            {session?.bill && !session.payment ? <small className="customer-bill-update-note">Adding items creates a separate kitchen ticket and automatically updates this same bill total.</small> : null}
+          </div>
+        </section>
+      ) : null}
+      {!session && error ? <p className="customer-order-error" role="alert">{error}</p> : null}
+    </div>
+  );
+}
