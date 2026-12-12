@@ -1,41 +1,54 @@
 import { formatDate, formatMoney, formatTime, orderRef } from '../lib';
 import { orderTotal } from '../store';
-import type { Order } from '../types';
+import type { Order, Session } from '../types';
 
 interface TicketRow {
   order: Order;
   closed: boolean;
+  source?: 'Floor' | 'QR Guest' | 'Online Delivery';
 }
 
 interface TicketsViewProps {
   tickets: TicketRow[];
+  customerSessions?: Session[];
   onPrint: (order: Order) => void;
   onShowFloor: () => void;
 }
 
-export function TicketsView({ tickets, onPrint, onShowFloor }: TicketsViewProps) {
-  const openCount = tickets.filter((ticket) => !ticket.closed).length;
+export function TicketsView({ tickets, customerSessions = [], onPrint, onShowFloor }: TicketsViewProps) {
+  const combinedTickets: TicketRow[] = [
+    ...tickets.map((entry) => ({ ...entry, source: entry.source ?? ('Floor' as const) })),
+    ...customerSessions.flatMap((session) =>
+      session.orders.map((order) => ({
+        order,
+        closed: Boolean(session.payment),
+        source: session.serviceType === 'delivery' ? ('Online Delivery' as const) : ('QR Guest' as const),
+      })),
+    ),
+  ].sort((a, b) => b.order.createdAt - a.order.createdAt);
+
+  const openCount = combinedTickets.filter((ticket) => !ticket.closed).length;
 
   return (
     <div className="tickets-view">
       <section className="page-intro">
         <div>
-          <p className="eyebrow">Kitchen · printed paper only</p>
+          <p className="eyebrow">Kitchen · live tickets &amp; reprints</p>
           <h2>Kitchen tickets</h2>
           <p className="lead">
-            One ticket is generated for every order sent from a table. Print it and hand it to the
-            kitchen — there is no kitchen screen.
+            Every floor order and QR guest order generates a kitchen ticket with live status updates
+            and instant print or download support.
           </p>
         </div>
         <div className="intro-actions">
           <span className="ticket-summary">
-            <strong>{openCount}</strong> open · <strong>{tickets.length - openCount}</strong> from
-            closed tables
+            <strong>{openCount}</strong> open · <strong>{combinedTickets.length - openCount}</strong>{' '}
+            from closed tables
           </span>
         </div>
       </section>
 
-      {tickets.length === 0 ? (
+      {combinedTickets.length === 0 ? (
         <div className="empty-state empty-large">
           <span aria-hidden="true">🎫</span>
           <p>No kitchen tickets yet</p>
@@ -46,20 +59,20 @@ export function TicketsView({ tickets, onPrint, onShowFloor }: TicketsViewProps)
         </div>
       ) : (
         <div className="ticket-grid">
-          {tickets.map(({ order, closed }) => (
+          {combinedTickets.map(({ order, closed, source }) => (
             <article key={order.id} className="ticket-paper">
               <div className="ticket-paper-head">
-                <span>Kitchen ticket</span>
+                <span>{source ?? 'Kitchen ticket'}</span>
                 <strong>{orderRef(order.number)}</strong>
               </div>
               <div className="ticket-paper-meta">
-                <span>Table {order.tableId}</span>
+                <span>{order.tableId.startsWith('WEB') ? 'Delivery' : `Table ${order.tableId}`}</span>
                 <span>{formatTime(order.createdAt)}</span>
               </div>
               <div className="ticket-paper-meta">
                 <span>{formatDate(order.createdAt)}</span>
                 <span className={closed ? 'ticket-state closed' : 'ticket-state open'}>
-                  {closed ? 'Table closed' : 'In kitchen'}
+                  {closed ? 'Settled' : order.status}
                 </span>
               </div>
 
@@ -80,7 +93,7 @@ export function TicketsView({ tickets, onPrint, onShowFloor }: TicketsViewProps)
               {order.note ? <p className="ticket-order-note">Order note: {order.note}</p> : null}
 
               <div className="ticket-paper-foot">
-                <span>Server: Ayesha K.</span>
+                <span>Status: {order.status}</span>
                 <span>{formatMoney(orderTotal(order))}</span>
               </div>
 

@@ -13,12 +13,13 @@ const METHODS: { id: PaymentMethod; icon: string; hint: string }[] = [
 
 interface BillModalProps {
   session: Session;
+  canAuthorizePayment?: boolean;
   onClose: () => void;
   onConfirm: (method: PaymentMethod) => void;
   onPrint: () => void;
 }
 
-export function BillModal({ session, onClose, onConfirm, onPrint }: BillModalProps) {
+export function BillModal({ session, canAuthorizePayment = false, onClose, onConfirm, onPrint }: BillModalProps) {
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const bill = session.bill;
   if (!bill) return null;
@@ -105,7 +106,7 @@ export function BillModal({ session, onClose, onConfirm, onPrint }: BillModalPro
               <strong>{formatMoney(bill.subtotal)}</strong>
             </div>
             <div>
-              <span>Service charge (5%)</span>
+              <span>Service charge ({RESTAURANT.serviceChargePct}%)</span>
               <strong>{formatMoney(bill.service)}</strong>
             </div>
             <div className="grand">
@@ -131,7 +132,7 @@ export function BillModal({ session, onClose, onConfirm, onPrint }: BillModalPro
               Payment confirmed. Table {bill.tableId} is now available for new guests.
             </p>
           </section>
-        ) : (
+        ) : canAuthorizePayment ? (
           <section className="pay-box">
             <h3>Confirm payment</h3>
             <p>
@@ -166,6 +167,20 @@ export function BillModal({ session, onClose, onConfirm, onPrint }: BillModalPro
             <p className="micro">
               The table closes and becomes available only after this confirmation. The bill is
               stored once and is never counted twice.
+            </p>
+          </section>
+        ) : (
+          <section className="pay-box pay-box-locked">
+            <span className="cashier-lock-tag">Cashier Authorization Only</span>
+            <h3>Awaiting cashier settlement</h3>
+            <p>
+              This bill of <strong>{formatMoney(bill.total)}</strong> is ready to collect. Only a
+              signed-in <strong>Cashier</strong> can authorize and confirm payment — waiters and
+              admins cannot settle bills.
+            </p>
+            <p className="micro">
+              You can print this consolidated customer bill above and send the guest or slip to the
+              cash counter.
             </p>
           </section>
         )}

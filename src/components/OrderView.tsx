@@ -2,12 +2,26 @@ import { useState, type Dispatch } from 'react';
 import { CATEGORIES, MENU } from '../data';
 import { formatMoney, formatTime, minutesSince, orderRef } from '../lib';
 import { orderTotal, sessionItemCount, sessionSubtotal } from '../store';
-import type { Action, CartLine, MenuItem, Order, Session, TableMeta } from '../types';
+import type { Action, CartLine, MenuItem, Order, OrderStatus, Session, TableMeta } from '../types';
 import { CartPanel } from './CartPanel';
+
+interface WaiterAlertItem {
+  id: string;
+  tableId: string;
+  message: string;
+  status: 'pending' | 'acknowledged';
+  requestedAt: number;
+}
 
 interface OrderViewProps {
   table: TableMeta;
   session: Session;
+  customerSessions?: Session[];
+  waiterAlerts?: WaiterAlertItem[];
+  waiterAlertOrders?: { session: Session; order: Order }[];
+  onAcknowledgeWaiterAlert?: (alertId: string) => void;
+  onDismissWaiterOrderAlerts?: (orderIds: string[]) => void;
+  onUpdateCustomerOrderStatus?: (orderId: string, status: OrderStatus) => void;
   cart: CartLine[];
   cartNote: string;
   dispatch: Dispatch<Action>;
@@ -19,12 +33,19 @@ interface OrderViewProps {
   onViewBill: () => void;
   onCancelBill: () => void;
   onPrintTicket: (order: Order) => void;
+  onUpdateFloorOrderStatus?: (orderId: string, status: OrderStatus) => void;
   onShowTickets: () => void;
 }
 
 export function OrderView({
   table,
   session,
+  customerSessions = [],
+  waiterAlerts = [],
+  waiterAlertOrders = [],
+  onAcknowledgeWaiterAlert,
+  onDismissWaiterOrderAlerts,
+  onUpdateCustomerOrderStatus,
   cart,
   cartNote,
   dispatch,
@@ -36,6 +57,7 @@ export function OrderView({
   onViewBill,
   onCancelBill,
   onPrintTicket,
+  onUpdateFloorOrderStatus,
   onShowTickets,
 }: OrderViewProps) {
   const [category, setCategory] = useState<'All' | (typeof CATEGORIES)[number]>('All');
@@ -59,6 +81,8 @@ export function OrderView({
   const itemCount = sessionItemCount(session);
   const bill = session.bill;
   const canRequestBill = session.orders.length > 0 && !bill && cart.length === 0;
+  const pendingBellAlerts = waiterAlerts.filter((alert) => alert.status === 'pending');
+  const waiterAlertOrderSet = new Set(waiterAlertOrders.map((entry) => entry.order.id));
 
   return (
     <div className="order-view">
@@ -110,6 +134,92 @@ export function OrderView({
           )}
         </div>
       </div>
+
+      {pendingBellAlerts.length > 0 || waiterAlertOrders.length > 0 ? (
+        <section className="orderview-alert-bar" aria-label="Live floor notifications">
+          <div className="persistent-alert-head">
+            <div className="persistent-alert-title-group">
+              {pendingBellAlerts.length > 0 ? (
+                <span className="persistent-alert-badge badge-pulse-gold">
+                  🔔 {pendingBellAlerts.length} Bell Call{pendingBellAlerts.length === 1 ? '' : 's'}
+                </span>
+              ) : null}
+              {waiterAlertOrders.length > 0 ? (
+                <span className="persistent-alert-badge badge-pulse-red">
+                  🍽️ {waiterAlertOrders.length} QR Order Alert{waiterAlertOrders.length === 1 ? '' : 's'}
+                </span>
+              ) : null}
+            </div>
+            {waiterAlertOrders.length > 0 && onDismissWaiterOrderAlerts ? (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() =>
+                  onDismissWaiterOrderAlerts(waiterAlertOrders.map((entry) => entry.order.id))
+                }
+              >
+                Clear order alerts
+              </button>
+            ) : null}
+          </div>
+          <div className="persistent-alert-chips">
+            {pendingBellAlerts.map((alert) => (
+              <div className="persistent-alert-chip" key={alert.id}>
+                <span>
+                  <span className="persistent-alert-badge badge-pulse-gold">BELL</span>{' '}
+                  <strong>Table {alert.tableId}</strong> · {formatTime(alert.requestedAt)}
+                </span>
+                {onAcknowledgeWaiterAlert ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onAcknowledgeWaiterAlert(alert.id)}
+                  >
+                    Acknowledge
+                  </button>
+                ) : null}
+              </div>
+            ))}
+            {waiterAlertOrders.map(({ session: qrSession, order }) => (
+              <div className="persistent-alert-chip" key={order.id}>
+                <span>
+                  <span
+                    className={
+                      order.status === 'Ready'
+                        ? 'persistent-alert-badge badge-pulse-green'
+                        : 'persistent-alert-badge badge-pulse-red'
+                    }
+                  >
+                    {order.status === 'Ready' ? 'READY' : 'NEW QR'}
+                  </span>{' '}
+                  <strong>Table {qrSession.tableId}</strong> · #{order.number}
+                </span>
+                <div className="persistent-alert-chip-actions">
+                  {order.status === 'Ready' && onUpdateCustomerOrderStatus ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onUpdateCustomerOrderStatus(order.id, 'Served')}
+                    >
+                      Mark served
+                    </button>
+                  ) : null}
+                  {onDismissWaiterOrderAlerts ? (
+                    <button
+                      type="button"
+                      className="chip-dismiss-btn"
+                      aria-label={`Dismiss alert for Table ${qrSession.tableId} #${order.number}`}
+                      onClick={() => onDismissWaiterOrderAlerts([order.id])}
+                    >
+                      ✕
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <div className="order-layout">
         <section className="menu-section" aria-label="Menu">
@@ -168,7 +278,24 @@ export function OrderView({
               {visibleItems.map((item) => {
                 const inCart = cartQty[item.id] ?? 0;
                 return (
-                  <article key={item.id} className="menu-card">
+                  <article
+                    key={item.id}
+                    className="menu-card"
+                    onMouseMove={(event) => {
+                      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const x = (event.clientX - rect.left) / rect.width;
+                      const y = (event.clientY - rect.top) / rect.height;
+                      event.currentTarget.style.setProperty('--rx', `${(0.5 - y) * 7}deg`);
+                      event.currentTarget.style.setProperty('--ry', `${(x - 0.5) * 8}deg`);
+                      event.currentTarget.style.setProperty('--spot-x', `${x * 100}%`);
+                      event.currentTarget.style.setProperty('--spot-y', `${y * 100}%`);
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.setProperty('--rx', '0deg');
+                      event.currentTarget.style.setProperty('--ry', '0deg');
+                    }}
+                  >
                     <div className={`menu-art tint-${item.category.toLowerCase()}`}>
                       <span className="menu-emoji" aria-hidden="true">
                         {item.emoji}
@@ -179,6 +306,7 @@ export function OrderView({
                         alt=""
                         aria-hidden="true"
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                         onError={(event) => {
                           event.currentTarget.style.display = 'none';
                         }}
@@ -238,7 +366,10 @@ export function OrderView({
                 {session.orders.map((order) => (
                   <li key={order.id} className="order-row">
                     <div className="order-row-top">
-                      <strong>{orderRef(order.number)}</strong>
+                      <strong>
+                        {orderRef(order.number)} ·{' '}
+                        <span className="order-status-inline">{order.status}</span>
+                      </strong>
                       <span>{formatTime(order.createdAt)}</span>
                     </div>
                     <p className="order-row-items">
@@ -247,13 +378,24 @@ export function OrderView({
                     {order.note ? <p className="order-note">Note: {order.note}</p> : null}
                     <div className="order-row-foot">
                       <span>{formatMoney(orderTotal(order))}</span>
-                      <button
-                        type="button"
-                        className="link-btn"
-                        onClick={() => onPrintTicket(order)}
-                      >
-                        Print ticket
-                      </button>
+                      <div className="qr-inline-actions">
+                        {order.status === 'Ready' && onUpdateFloorOrderStatus ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => onUpdateFloorOrderStatus(order.id, 'Served')}
+                          >
+                            Mark served
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => onPrintTicket(order)}
+                        >
+                          Print ticket
+                        </button>
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -287,6 +429,86 @@ export function OrderView({
               <p className="micro">Send the current order first so it is included on the bill.</p>
             ) : null}
           </section>
+
+          {customerSessions.length > 0 ? (
+            <section className="panel session-panel">
+              <header className="panel-head">
+                <div>
+                  <h2>QR guest orders on {table.id}</h2>
+                  <p>Placed directly from the table QR menu.</p>
+                </div>
+                <span className="badge">
+                  {customerSessions.reduce((sum, entry) => sum + entry.orders.length, 0)}
+                </span>
+              </header>
+              <ul className="order-list">
+                {customerSessions.flatMap((qrSession) =>
+                  qrSession.orders.map((order) => {
+                    const isAlerted = waiterAlertOrderSet.has(order.id);
+                    return (
+                      <li
+                        key={order.id}
+                        className={isAlerted ? 'order-row is-unread-alert' : 'order-row'}
+                      >
+                        <div className="order-row-top">
+                          <strong>
+                            {isAlerted ? (
+                              <span
+                                className={
+                                  order.status === 'Ready'
+                                    ? 'persistent-alert-badge badge-pulse-green'
+                                    : 'persistent-alert-badge badge-pulse-red'
+                                }
+                              >
+                                {order.status === 'Ready' ? 'READY' : 'NEW'}
+                              </span>
+                            ) : null}{' '}
+                            #{order.number} · {order.status}
+                          </strong>
+                          <span>{formatTime(order.createdAt)}</span>
+                        </div>
+                        <p className="order-row-items">
+                          {order.lines.map((line) => `${line.qty}× ${line.name}`).join(' · ')}
+                        </p>
+                        {order.note ? <p className="order-note">Note: {order.note}</p> : null}
+                        <div className="order-row-foot">
+                          <span>{formatMoney(orderTotal(order))}</span>
+                          <div className="qr-inline-actions">
+                            {order.status === 'Ready' && onUpdateCustomerOrderStatus ? (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => onUpdateCustomerOrderStatus(order.id, 'Served')}
+                              >
+                                Mark served
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="link-btn"
+                                onClick={() => onPrintTicket(order)}
+                              >
+                                Print ticket
+                              </button>
+                            )}
+                            {isAlerted && onDismissWaiterOrderAlerts ? (
+                              <button
+                                type="button"
+                                className="link-btn"
+                                onClick={() => onDismissWaiterOrderAlerts([order.id])}
+                              >
+                                Dismiss
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  }),
+                )}
+              </ul>
+            </section>
+          ) : null}
         </aside>
       </div>
     </div>

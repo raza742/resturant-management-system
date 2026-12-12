@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 interface ModalProps {
   title: string;
@@ -10,20 +10,28 @@ interface ModalProps {
 }
 
 export function Modal({ title, subtitle, onClose, children, footer, wide }: ModalProps) {
+  const backdropRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Escape') return;
+      const backdrops = document.querySelectorAll('.modal-backdrop');
+      if (backdrops.length && backdrops[backdrops.length - 1] !== backdropRef.current) return;
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     document.body.classList.add('modal-open');
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.classList.remove('modal-open');
+      const backdrops = document.querySelectorAll('.modal-backdrop');
+      if (backdrops.length <= 1) {
+        document.body.classList.remove('modal-open');
+      }
     };
   }, [onClose]);
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+    <div ref={backdropRef} className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
         className={wide ? 'modal modal-wide' : 'modal'}
         role="dialog"

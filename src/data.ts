@@ -212,8 +212,28 @@ export const TABLES: TableMeta[] = [
 
 export const RESTAURANT = {
   name: 'Gillani Hotel and Restaurant',
+  shortBrand: 'Gillani Hotel',
   tagline: 'Hotel & Restaurant Smart Operations',
   address: 'Main Boulevard, Gulberg III, Lahore',
   phone: '042-3577 8899',
   ntn: '8842-1190',
+  serviceChargePct: 5,
 };
+
+export function setWorkspaceBrand(settings: {
+  restaurantName: string;
+  shortBrand: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  ntn: string;
+  serviceChargePct: number;
+}): void {
+  RESTAURANT.name = settings.restaurantName;
+  RESTAURANT.shortBrand = settings.shortBrand;
+  RESTAURANT.tagline = settings.tagline;
+  RESTAURANT.address = settings.address;
+  RESTAURANT.phone = settings.phone;
+  RESTAURANT.ntn = settings.ntn;
+  RESTAURANT.serviceChargePct = settings.serviceChargePct;
+}

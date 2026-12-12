@@ -1,4 +1,4 @@
-import { MENU } from './data';
+import { MENU, RESTAURANT } from './data';
 import type {
   Action,
   AppState,
@@ -115,7 +115,7 @@ export function buildBill(session: Session, number: number): Bill {
 
   const lines = [...grouped.values()];
   const subtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
-  const service = Math.round(subtotal * SERVICE_RATE);
+  const service = Math.round(subtotal * (RESTAURANT.serviceChargePct / 100));
 
   return {
     id: newId('bill'),
@@ -134,6 +134,14 @@ export function buildBill(session: Session, number: number): Bill {
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case 'SYNC_STATE': {
+      return {
+        ...action.state,
+        carts: state.carts,
+        cartNotes: state.cartNotes,
+      };
+    }
+
     case 'OPEN_TABLE': {
       if (state.active[action.tableId]) return state;
       const session: Session = {
@@ -236,40 +244,6 @@ export function reducer(state: AppState, action: Action): AppState {
         },
         carts: { ...state.carts, [action.tableId]: [] },
         cartNotes: { ...state.cartNotes, [action.tableId]: '' },
-      };
-    }
-
-    case 'CREATE_CUSTOMER_ORDER': {
-      if (action.lines.length === 0) return state;
-      const number = state.orderSeq + 1;
-      const tableId = `WEB-${number}`;
-      const sessionId = newId('sess');
-      const order: Order = {
-        id: newId('ord'),
-        number,
-        tableId,
-        sessionId,
-        createdAt: Date.now(),
-        lines: action.lines,
-        note: '',
-        status: 'Confirmed',
-      };
-      const session: Session = {
-        id: sessionId,
-        tableId,
-        openedAt: Date.now(),
-        orders: [order],
-        serviceType: 'delivery',
-        customerName: action.name.trim(),
-        customerPhone: action.phone.trim(),
-        deliveryAddress: action.address.trim(),
-        paymentChoice: action.paymentChoice,
-      };
-      return {
-        ...state,
-        orderSeq: number,
-        sessionSeq: state.sessionSeq + 1,
-        active: { ...state.active, [tableId]: session },
       };
     }
 

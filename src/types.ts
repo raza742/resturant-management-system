@@ -104,7 +104,13 @@ export interface AppState {
 
 export type View = 'floor' | 'order' | 'tickets' | 'history';
 
-export type DashboardRole = 'admin' | 'kitchen' | 'customer' | 'cashier' | 'waiter' | 'delivery';
+export type AdminTab = 'overview' | 'qr-codes';
+
+export type SuperadminTab = 'control' | 'workspace' | 'security';
+
+export type QrCardStyle = 'tent' | 'sticker';
+
+export type DashboardRole = 'superadmin' | 'admin' | 'kitchen' | 'cashier' | 'waiter' | 'delivery';
 
 export type StaffRole = 'kitchen' | 'cashier' | 'waiter' | 'delivery';
 
@@ -116,16 +122,67 @@ export interface StaffAccount {
   createdAt: number;
 }
 
-export type PrintDoc = { kind: 'ticket'; order: Order } | { kind: 'bill'; session: Session };
+export interface ManagedAccount {
+  id: string;
+  name: string;
+  username: string;
+  role: DashboardRole;
+  isActive: boolean;
+  createdAt: number;
+}
+
+export interface WorkspaceSettings {
+  restaurantName: string;
+  shortBrand: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  ntn: string;
+  serviceChargePct: number;
+  defaultEtaMinutes: number;
+  qrOrderingEnabled: boolean;
+  deliveryOrderingEnabled: boolean;
+  waiterBellEnabled: boolean;
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  target: string;
+  details: string;
+  createdAt: number;
+}
+
+export type PrintDoc =
+  | { kind: 'ticket'; order: Order }
+  | { kind: 'bill'; session: Session }
+  | {
+      kind: 'qr';
+      tables: TableMeta[];
+      baseUrl: string;
+      style: QrCardStyle;
+      caption: string;
+      includeUrl: boolean;
+    };
 
 export type Action =
+  | { type: 'SYNC_STATE'; state: AppState }
   | { type: 'OPEN_TABLE'; tableId: string }
   | { type: 'ADD_ITEM'; tableId: string; item: MenuItem }
   | { type: 'SET_QTY'; tableId: string; uid: string; qty: number }
   | { type: 'SET_LINE_NOTE'; tableId: string; uid: string; note: string }
   | { type: 'SET_CART_NOTE'; tableId: string; note: string }
-  | { type: 'SUBMIT_ORDER'; tableId: string }
-  | { type: 'CREATE_CUSTOMER_ORDER'; name: string; phone: string; address: string; paymentChoice: 'Cash on Delivery' | 'Online'; lines: OrderLine[] }
+  | {
+      type: 'SUBMIT_ORDER';
+      tableId: string;
+      lines?: { itemId: string; qty: number; note: string }[];
+      note?: string;
+    }
   | { type: 'UPDATE_ORDER_STATUS'; tableId: string; orderId: string; status: OrderStatus }
   | { type: 'SET_ORDER_RIDER'; tableId: string; orderId: string; rider: string }
   | { type: 'CREATE_BILL'; tableId: string }
